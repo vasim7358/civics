@@ -1,0 +1,2723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jalna Civic Issue Reporting System</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #3b82f6;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --electricity: #fbbf24;
+            --water: #60a5fa;
+            --municipal: #34d399;
+            --public-works: #a78bfa;
+            --central-authority: #ec4899;
+            --light-bg: #f8fafc;
+        }
+        
+        body {
+            background-color: var(--light-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .department-electricity { border-left: 4px solid var(--electricity); }
+        .department-water { border-left: 4px solid var(--water); }
+        .department-municipal { border-left: 4px solid var(--municipal); }
+        .department-public-works { border-left: 4px solid var(--public-works); }
+        .department-central-authority { border-left: 4px solid var(--central-authority); }
+        
+        .status-pending { background-color: #fef3c7; color: #d97706; }
+        .status-in-progress { background-color: #dbeafe; color: #1d4ed8; }
+        .status-resolved { background-color: #d1fae5; color: #047857; }
+        
+        .animate-pulse { animation: pulse 2s infinite; }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+        
+        .map-placeholder {
+            background: linear-gradient(45deg, #e5e7eb 25%, #f3f4f6 25%, #f3f4f6 50%, #e5e7eb 50%, #e5e7eb 75%, #f3f4f6 75%, #f3f4f6 100%);
+            background-size: 20px 20px;
+        }
+        
+        .dept-selection-btn {
+            transition: all 0.3s ease;
+        }
+        
+        .dept-selection-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        
+        .location-mode-btn {
+            transition: all 0.3s ease;
+        }
+        
+        .location-mode-btn.active {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .issue-type-option.selected {
+            border-color: var(--primary);
+            background-color: #dbeafe;
+        }
+        
+        /* Mobile file input fix - IMPROVED */
+        .file-input-container {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+            cursor: pointer;
+        }
+        
+        .file-input-container input[type=file] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            font-size: 100px; /* Important for mobile */
+        }
+        
+        /* Mobile responsive improvements */
+        @media (max-width: 768px) {
+            .mobile-full-width {
+                width: 100%;
+            }
+            
+            .mobile-stack {
+                flex-direction: column;
+            }
+            
+            .mobile-text-center {
+                text-align: center;
+            }
+            
+            .mobile-padding {
+                padding: 1rem;
+            }
+            
+            .mobile-margin-bottom {
+                margin-bottom: 1rem;
+            }
+            
+            .mobile-grid-1 {
+                grid-template-columns: 1fr;
+            }
+            
+            .mobile-grid-2 {
+                grid-template-columns: 1fr 1fr;
+            }
+            
+            .mobile-form-padding {
+                padding: 1.5rem;
+            }
+            
+            .mobile-button-group {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+            
+            .mobile-button-group button {
+                width: 100%;
+            }
+        }
+        
+        /* Statistics Section Styles */
+        .stats-section {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+        }
+        
+        .stat-card {
+            transition: all 0.3s ease;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            background: white;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .counter {
+            font-weight: 700;
+            font-size: 2.5rem;
+            color: var(--primary);
+        }
+        
+        .counter-suffix {
+            font-size: 1.5rem;
+            color: var(--primary);
+        }
+        
+        .stat-icon {
+            font-size: 2.5rem;
+            opacity: 0.8;
+        }
+        
+        /* Real-time pulse animation */
+        @keyframes realtime-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .realtime-update {
+            animation: realtime-pulse 0.5s ease;
+        }
+        
+        /* Progress bar styles */
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            background-color: #e5e7eb;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease-in-out;
+        }
+        
+        /* New design elements */
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+        
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary:hover {
+            background: var(--secondary);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .hero-section {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"><path fill="rgba(255,255,255,0.05)" d="M0,0 L1000,0 L1000,1000 L0,1000 Z M0,0 C250,150 750,150 1000,0 L1000,1000 L0,1000 Z"></path></svg>');
+            background-size: cover;
+        }
+        
+        .floating-element {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        .issue-card {
+            transition: all 0.3s ease;
+        }
+        
+        .issue-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .dashboard-nav {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .section-title {
+            position: relative;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 4px;
+            background: var(--primary);
+            border-radius: 2px;
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: var(--danger);
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        /* Image upload buttons - IMPROVED FOR MOBILE */
+        .image-upload-option {
+            border: 2px dashed #d1d5db;
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .image-upload-option:hover {
+            border-color: var(--primary);
+            background-color: #f0f9ff;
+        }
+        
+        .image-upload-option i {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: #6b7280;
+        }
+        
+        .image-upload-option.active {
+            border-color: var(--primary);
+            background-color: #dbeafe;
+        }
+        
+        /* Mobile-specific improvements */
+        @media (max-width: 640px) {
+            .mobile-issue-type-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.5rem;
+            }
+            
+            .mobile-issue-type-option {
+                padding: 0.75rem;
+                font-size: 0.875rem;
+            }
+            
+            .mobile-issue-type-option i {
+                font-size: 1.5rem;
+                margin-bottom: 0.25rem;
+            }
+            
+            .mobile-location-buttons {
+                flex-direction: column;
+            }
+            
+            .mobile-location-buttons button {
+                width: 100%;
+                margin-bottom: 0.5rem;
+            }
+            
+            .mobile-form-actions {
+                flex-direction: column;
+            }
+            
+            .mobile-form-actions button {
+                width: 100%;
+                margin-bottom: 0.5rem;
+            }
+            
+            .mobile-image-upload-options {
+                flex-direction: column;
+            }
+            
+            .mobile-image-upload-options .image-upload-option {
+                margin-bottom: 1rem;
+                min-height: 100px;
+                padding: 1rem;
+            }
+            
+            .image-upload-option i {
+                font-size: 1.5rem;
+            }
+        }
+        
+        /* Mobile camera and gallery fixes - IMPROVED */
+        .file-input-mobile {
+            position: fixed;
+            top: -1000px;
+            left: -1000px;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        /* Improved mobile file input that actually works */
+        .mobile-file-input-wrapper {
+            position: relative;
+            width: 100%;
+        }
+        
+        .mobile-file-input-real {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            cursor: pointer;
+            z-index: 10;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Central Authority Dashboard */
+        .central-authority-card {
+            border-left: 4px solid var(--central-authority);
+        }
+        
+        .report-section {
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%);
+        }
+        
+        /* Department selection for admin registration */
+        .dept-option {
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .dept-option.selected {
+            border-color: var(--primary);
+            background-color: #dbeafe;
+        }
+        
+        .dept-option i {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Mobile touch improvements */
+        @media (max-width: 768px) {
+            button, .clickable {
+                min-height: 44px;
+                min-width: 44px;
+            }
+            
+            .issue-type-option, .dept-option {
+                min-height: 80px;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation -->
+    <nav class="gradient-bg text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white p-2 rounded-lg">
+                        <i class="fas fa-city text-2xl text-blue-700"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">Jalna Nagrik Seva</h1>
+                        <p class="text-xs opacity-80">Citizen Service Portal</p>
+                    </div>
+                </div>
+                <div id="navButtons" class="flex space-x-2">
+                    <button id="homeBtn" class="bg-white text-blue-700 px-4 py-2 rounded-lg font-medium hover:bg-blue-50 transition flex items-center">
+                        <i class="fas fa-home mr-2"></i>Home
+                    </button>
+                    <button id="logoutBtn" class="bg-red-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-red-700 transition hidden flex items-center">
+                        <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Landing Page -->
+    <section id="landingPage" class="min-h-screen flex items-center justify-center gradient-bg text-white py-12 hero-section">
+        <div class="container mx-auto px-4 text-center relative z-10">
+            <div class="max-w-4xl mx-auto">
+                <h2 class="text-4xl md:text-5xl font-bold mb-6">Help Make Jalna Cleaner and Safer</h2>
+                <p class="text-xl mb-8 max-w-2xl mx-auto">Report civic issues in your neighborhood and track their resolution in real-time</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
+                    <!-- User Section -->
+                    <div class="bg-white text-gray-800 rounded-xl shadow-lg p-8 transform transition duration-300 hover:scale-105 floating-element">
+                        <div class="bg-blue-100 text-blue-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-user text-2xl"></i>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-4">Citizen Portal</h3>
+                        <p class="text-gray-600 mb-6">Report civic issues and track their resolution status</p>
+                        <button id="userAccessBtn" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold text-lg hover:bg-blue-700 transition flex items-center justify-center">
+                            <i class="fas fa-arrow-right mr-2"></i>Enter as Citizen
+                        </button>
+                    </div>
+                    
+                    <!-- Admin Section -->
+                    <div class="bg-white text-gray-800 rounded-xl shadow-lg p-8 transform transition duration-300 hover:scale-105 floating-element" style="animation-delay: 1s;">
+                        <div class="bg-green-100 text-green-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-cogs text-2xl"></i>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-4">Department Portal</h3>
+                        <p class="text-gray-600 mb-6">Manage and resolve reported civic issues</p>
+                        <button id="adminAccessBtn" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold text-lg hover:bg-green-700 transition flex items-center justify-center">
+                            <i class="fas fa-arrow-right mr-2"></i>Enter as Department
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Real-time Statistics Section -->
+    <section id="statsSection" class="py-16 stats-section">
+        <div class="container mx-auto px-4">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-gray-800 mb-4">Making a Difference in Jalna</h2>
+                <p class="text-lg text-gray-600 max-w-2xl mx-auto">Real-time tracking of civic issues and their resolution across the city</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                <!-- Issues Reported -->
+                <div class="stat-card p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-700">Issues Reported</h3>
+                            <div class="counter flex items-baseline mt-2" id="issuesReported">0</div>
+                        </div>
+                        <div class="bg-blue-100 text-blue-600 p-3 rounded-full">
+                            <i class="fas fa-flag stat-icon"></i>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">Total issues reported by citizens</div>
+                    <div class="mt-4 flex items-center text-sm text-blue-600">
+                        <i class="fas fa-arrow-up mr-1"></i>
+                        <span id="issuesTrend">+5% this week</span>
+                    </div>
+                </div>
+                
+                <!-- Issues Resolved -->
+                <div class="stat-card p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-700">Issues Resolved</h3>
+                            <div class="counter flex items-baseline mt-2">
+                                <span id="issuesResolved">0</span>
+                                <span class="counter-suffix">%</span>
+                            </div>
+                        </div>
+                        <div class="bg-green-100 text-green-600 p-3 rounded-full">
+                            <i class="fas fa-check-circle stat-icon"></i>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">Issues successfully resolved</div>
+                    <div class="progress-bar mt-2">
+                        <div class="progress-fill bg-green-500" id="resolvedProgress" style="width: 0%"></div>
+                    </div>
+                </div>
+                
+                <!-- Active Departments -->
+                <div class="stat-card p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-700">Active Departments</h3>
+                            <div class="counter flex items-baseline mt-2" id="activeDepartments">0</div>
+                        </div>
+                        <div class="bg-purple-100 text-purple-600 p-3 rounded-full">
+                            <i class="fas fa-building stat-icon"></i>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">Departments actively resolving issues</div>
+                    <div class="mt-4 flex items-center text-sm text-purple-600">
+                        <i class="fas fa-users mr-1"></i>
+                        <span id="departmentsTrend">4 departments online</span>
+                    </div>
+                </div>
+                
+                <!-- Citizen Satisfaction -->
+                <div class="stat-card p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-700">Citizen Satisfaction</h3>
+                            <div class="counter flex items-baseline mt-2">
+                                <span id="satisfactionRate">0</span>
+                                <span class="counter-suffix">%</span>
+                            </div>
+                        </div>
+                        <div class="bg-yellow-100 text-yellow-600 p-3 rounded-full">
+                            <i class="fas fa-smile stat-icon"></i>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">Based on issue resolution feedback</div>
+                    <div class="progress-bar mt-2">
+                        <div class="progress-fill bg-yellow-500" id="satisfactionProgress" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Activity Section -->
+            <div class="card p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-gray-800 section-title">Recent Activity</h3>
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-sync-alt mr-1"></i>
+                        <span>Updated just now</span>
+                    </div>
+                </div>
+                <div id="recentActivity" class="space-y-4">
+                    <!-- Recent activity items will be loaded here -->
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-sync fa-spin text-2xl mb-2"></i>
+                        <p>Loading recent activity...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Department Selection for Admin -->
+    <section id="deptSelectionSection" class="min-h-screen bg-gray-100 py-12 hidden">
+        <div class="container mx-auto px-4">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Select Your Department</h2>
+                <p class="text-lg text-gray-600 max-w-2xl mx-auto">Choose your department to access and manage the relevant civic issues</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-4xl mx-auto">
+                <div class="dept-selection-btn bg-yellow-100 text-yellow-800 rounded-xl p-6 text-center cursor-pointer shadow-md" data-dept="electricity">
+                    <div class="bg-yellow-200 text-yellow-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-bolt text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Electricity</h3>
+                    <p class="text-sm text-yellow-700">Street lights, power outages, electrical hazards</p>
+                    <div class="mt-4 text-xs bg-yellow-200 text-yellow-800 py-1 px-2 rounded-full inline-block">
+                        <span id="electricityCount">0</span> pending issues
+                    </div>
+                </div>
+                
+                <div class="dept-selection-btn bg-blue-100 text-blue-800 rounded-xl p-6 text-center cursor-pointer shadow-md" data-dept="water">
+                    <div class="bg-blue-200 text-blue-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-tint text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Water Supply</h3>
+                    <p class="text-sm text-blue-700">Water leaks, supply issues, quality concerns</p>
+                    <div class="mt-4 text-xs bg-blue-200 text-blue-800 py-1 px-2 rounded-full inline-block">
+                        <span id="waterCount">0</span> pending issues
+                    </div>
+                </div>
+                
+                <div class="dept-selection-btn bg-green-100 text-green-800 rounded-xl p-6 text-center cursor-pointer shadow-md" data-dept="municipal">
+                    <div class="bg-green-200 text-green-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-trash text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Municipal</h3>
+                    <p class="text-sm text-green-700">Garbage collection, sanitation, public cleanliness</p>
+                    <div class="mt-4 text-xs bg-green-200 text-green-800 py-1 px-2 rounded-full inline-block">
+                        <span id="municipalCount">0</span> pending issues
+                    </div>
+                </div>
+                
+                <div class="dept-selection-btn bg-purple-100 text-purple-800 rounded-xl p-6 text-center cursor-pointer shadow-md" data-dept="public-works">
+                    <div class="bg-purple-200 text-purple-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-road text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Public Works</h3>
+                    <p class="text-sm text-purple-700">Roads, potholes, drainage, public infrastructure</p>
+                    <div class="mt-4 text-xs bg-purple-200 text-purple-800 py-1 px-2 rounded-full inline-block">
+                        <span id="publicWorksCount">0</span> pending issues
+                    </div>
+                </div>
+                
+                <!-- Central Authority Option -->
+                <div class="dept-selection-btn bg-pink-100 text-pink-800 rounded-xl p-6 text-center cursor-pointer shadow-md" data-dept="central-authority">
+                    <div class="bg-pink-200 text-pink-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-user-shield text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Central Authority</h3>
+                    <p class="text-sm text-pink-700">Monitor all departments and generate reports</p>
+                    <div class="mt-4 text-xs bg-pink-200 text-pink-800 py-1 px-2 rounded-full inline-block">
+                        Full System Access
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- User Dashboard -->
+    <section id="userDashboard" class="min-h-screen bg-gray-100 py-12 hidden">
+        <div class="container mx-auto px-4">
+            <div class="dashboard-nav">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center">
+                    <div class="mb-4 md:mb-0">
+                        <h2 class="text-2xl font-bold text-gray-800">Citizen Dashboard</h2>
+                        <p class="text-gray-600">Track and manage your reported civic issues</p>
+                    </div>
+                    <div class="flex space-x-4 mobile-stack">
+                        <div class="bg-blue-50 px-4 py-2 rounded-lg mobile-full-width mobile-text-center">
+                            <span class="text-gray-600">Welcome,</span>
+                            <span id="userWelcomeName" class="font-medium ml-2">Citizen</span>
+                        </div>
+                        <button id="userReportIssueBtn" class="btn-primary flex items-center mobile-full-width">
+                            <i class="fas fa-plus mr-2"></i>Report New Issue
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="card p-6 text-center">
+                    <div class="text-blue-600 mb-2">
+                        <i class="fas fa-clock text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-800">Pending Issues</h3>
+                    <div class="text-3xl font-bold text-blue-600 my-2" id="userPendingCount">0</div>
+                    <p class="text-sm text-gray-500">Awaiting department action</p>
+                </div>
+                
+                <div class="card p-6 text-center">
+                    <div class="text-yellow-600 mb-2">
+                        <i class="fas fa-tools text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-800">In Progress</h3>
+                    <div class="text-3xl font-bold text-yellow-600 my-2" id="userProgressCount">0</div>
+                    <p class="text-sm text-gray-500">Being worked on</p>
+                </div>
+                
+                <div class="card p-6 text-center">
+                    <div class="text-green-600 mb-2">
+                        <i class="fas fa-check-circle text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-800">Resolved</h3>
+                    <div class="text-3xl font-bold text-green-600 my-2" id="userResolvedCount">0</div>
+                    <p class="text-sm text-gray-500">Successfully resolved</p>
+                </div>
+            </div>
+            
+            <div class="card p-6">
+                <h3 class="text-xl font-bold text-gray-800 section-title mb-6">Your Reported Issues</h3>
+                
+                <div id="userIssuesList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Issues will be loaded here dynamically -->
+                </div>
+                
+                <div id="noUserIssuesMessage" class="text-center py-12 hidden">
+                    <i class="fas fa-inbox text-5xl text-gray-300 mb-4"></i>
+                    <h3 class="text-xl font-medium text-gray-500">No issues reported yet</h3>
+                    <p class="text-gray-400 mt-2">Report your first civic issue to get started</p>
+                    <button id="startReportingBtn" class="btn-primary mt-4">
+                        <i class="fas fa-plus mr-2"></i>Report Your First Issue
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Report Issue Section -->
+    <section id="reportIssueSection" class="min-h-screen bg-gray-100 py-12 hidden">
+        <div class="container mx-auto px-4 max-w-4xl">
+            <div class="card p-6 md:p-8 mobile-form-padding">
+                <div class="flex items-center mb-6">
+                    <button id="backToDashboard" class="text-blue-600 hover:text-blue-800 mr-4">
+                        <i class="fas fa-arrow-left text-xl"></i>
+                    </button>
+                    <h2 class="text-2xl font-bold text-gray-800">Report a Civic Issue</h2>
+                </div>
+                
+                <form id="issueForm" class="space-y-6" novalidate>
+                    <!-- Issue Type -->
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Issue Type <span class="text-red-500">*</span></label>
+                        <div class="grid mobile-issue-type-grid md:grid-cols-3 gap-4">
+                            <div class="issue-type-option border-2 border-gray-200 rounded-lg p-4 text-center cursor-pointer transition hover:border-blue-500 mobile-issue-type-option" data-type="pothole">
+                                <i class="fas fa-road text-2xl text-gray-600 mb-2"></i>
+                                <div>Pothole</div>
+                            </div>
+                            <div class="issue-type-option border-2 border-gray-200 rounded-lg p-4 text-center cursor-pointer transition hover:border-blue-500 mobile-issue-type-option" data-type="garbage">
+                                <i class="fas fa-trash text-2xl text-gray-600 mb-2"></i>
+                                <div>Garbage</div>
+                            </div>
+                            <div class="issue-type-option border-2 border-gray-200 rounded-lg p-4 text-center cursor-pointer transition hover:border-blue-500 mobile-issue-type-option" data-type="streetlight">
+                                <i class="fas fa-lightbulb text-2xl text-gray-600 mb-2"></i>
+                                <div>Street Light</div>
+                            </div>
+                            <div class="issue-type-option border-2 border-gray-200 rounded-lg p-4 text-center cursor-pointer transition hover:border-blue-500 mobile-issue-type-option" data-type="water">
+                                <i class="fas fa-tint text-2xl text-gray-600 mb-2"></i>
+                                <div>Water Supply</div>
+                            </div>
+                            <div class="issue-type-option border-2 border-gray-200 rounded-lg p-4 text-center cursor-pointer transition hover:border-blue-500 mobile-issue-type-option" data-type="drainage">
+                                <i class="fas fa-water text-2xl text-gray-600 mb-2"></i>
+                                <div>Drainage</div>
+                            </div>
+                            <div class="issue-type-option border-2 border-gray-200 rounded-lg p-4 text-center cursor-pointer transition hover:border-blue-500 mobile-issue-type-option" data-type="other">
+                                <i class="fas fa-exclamation-triangle text-2xl text-gray-600 mb-2"></i>
+                                <div>Other</div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="issueType">
+                        <div id="issueTypeError" class="text-red-500 text-sm mt-1 hidden">Please select an issue type</div>
+                    </div>
+                    
+                    <!-- Description -->
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="issueDescription">Description <span class="text-red-500">*</span></label>
+                        <textarea id="issueDescription" rows="4" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Please describe the issue in detail..."></textarea>
+                        <div id="descriptionError" class="text-red-500 text-sm mt-1 hidden">Please provide a description</div>
+                    </div>
+                    
+                    <!-- Image Upload - COMPLETELY REWORKED FOR MOBILE -->
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Upload Image <span class="text-red-500">*</span></label>
+                        
+                        <!-- Image Upload Options - IMPROVED MOBILE COMPATIBILITY -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 mobile-image-upload-options">
+                            <!-- Camera Option with direct file input -->
+                            <div class="mobile-file-input-wrapper">
+                                <div class="image-upload-option" id="cameraOption">
+                                    <i class="fas fa-camera"></i>
+                                    <p class="font-medium">Take Photo</p>
+                                    <p class="text-sm text-gray-500">Use your camera</p>
+                                </div>
+                                <input type="file" id="cameraInput" accept="image/*" capture="camera" class="mobile-file-input-real">
+                            </div>
+                            
+                            <!-- Gallery Option with direct file input -->
+                            <div class="mobile-file-input-wrapper">
+                                <div class="image-upload-option" id="galleryOption">
+                                    <i class="fas fa-images"></i>
+                                    <p class="font-medium">Choose from Gallery</p>
+                                    <p class="text-sm text-gray-500">Select from your device</p>
+                                </div>
+                                <input type="file" id="galleryInput" accept="image/*" class="mobile-file-input-real">
+                            </div>
+                        </div>
+                        
+                        <!-- Image preview area -->
+                        <div id="imagePreview" class="mt-4 hidden">
+                            <img id="previewImg" class="max-w-full h-64 object-cover rounded-lg shadow-md">
+                            <button type="button" id="removeImageBtn" class="mt-2 bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition">
+                                <i class="fas fa-trash mr-2"></i>Remove Image
+                            </button>
+                        </div>
+                        <div id="imageError" class="text-red-500 text-sm mt-1 hidden">Please upload an image</div>
+                    </div>
+                    
+                    <!-- Location -->
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Location <span class="text-red-500">*</span></label>
+                        
+                        <!-- Location Mode Selection -->
+                        <div class="flex space-x-2 mb-4 bg-gray-100 p-1 rounded-lg mobile-location-buttons">
+                            <button type="button" id="autoLocationBtn" class="location-mode-btn flex-1 active">Auto Detect</button>
+                            <button type="button" id="manualLocationBtn" class="location-mode-btn flex-1">Manual Input</button>
+                        </div>
+                        
+                        <!-- Auto Location Detection -->
+                        <div id="autoLocationSection" class="border-2 border-gray-200 rounded-lg p-4">
+                            <div id="locationStatus" class="text-gray-600 mb-4">
+                                <i class="fas fa-map-marker-alt text-red-500 mr-2"></i>
+                                <span>Click the button below to detect your current location</span>
+                            </div>
+                            <button type="button" id="detectLocationBtn" class="bg-red-100 text-red-700 px-4 py-2 rounded-lg font-medium hover:bg-red-200 transition">
+                                <i class="fas fa-location-arrow mr-2"></i> Detect My Location
+                            </button>
+                            <div id="locationDetails" class="mt-4 p-4 bg-blue-50 rounded-lg hidden">
+                                <h4 class="font-medium text-blue-800 mb-2">Detected Location:</h4>
+                                <div id="locationAddress" class="text-blue-700"></div>
+                                <div id="locationCoordinates" class="text-blue-600 text-sm mt-1"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Manual Location Input -->
+                        <div id="manualLocationSection" class="border-2 border-gray-200 rounded-lg p-4 hidden">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-gray-700 font-medium mb-2" for="manualAddress">Full Address <span class="text-red-500">*</span></label>
+                                    <textarea id="manualAddress" rows="3" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter your complete address (street, area, landmark, city, pincode)"></textarea>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-gray-700 font-medium mb-2" for="manualLatitude">Latitude</label>
+                                        <input type="text" id="manualLatitude" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., 19.8369">
+                                    </div>
+                                    <div>
+                                        <label class="block text-gray-700 font-medium mb-2" for="manualLongitude">Longitude</label>
+                                        <input type="text" id="manualLongitude" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., 75.8814">
+                                    </div>
+                                </div>
+                                <div class="text-sm text-gray-500">
+                                    <i class="fas fa-info-circle mr-1"></i>
+                                    <span>You can find coordinates using Google Maps or leave blank for approximate location</span>
+                                </div>
+                                <button type="button" id="saveManualLocation" class="bg-green-100 text-green-700 px-4 py-2 rounded-lg font-medium hover:bg-green-200 transition">
+                                    <i class="fas fa-save mr-2"></i> Save Manual Location
+                                </button>
+                            </div>
+                        </div>
+                        <div id="locationError" class="text-red-500 text-sm mt-1 hidden">Please provide location information</div>
+                    </div>
+                    
+                    <!-- Assigned Department -->
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Assigned Department</label>
+                        <div id="assignedDepartment" class="p-4 bg-gray-100 rounded-lg">
+                            <p class="text-gray-600">Select an issue type to assign a department</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Submit Button -->
+                    <div class="flex justify-end space-x-4 mobile-stack pt-4 border-t border-gray-200 mobile-form-actions">
+                        <button type="button" id="cancelReport" class="bg-gray-300 text-gray-700 px-6 py-2 rounded-lg font-medium hover:bg-gray-400 transition mobile-full-width">Cancel</button>
+                        <button type="submit" id="submitReportBtn" class="btn-primary mobile-full-width flex items-center justify-center">
+                            <i class="fas fa-paper-plane mr-2"></i>Submit Report
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Admin Dashboard -->
+    <section id="adminDashboard" class="min-h-screen bg-gray-100 py-12 hidden">
+        <div class="container mx-auto px-4">
+            <div class="dashboard-nav">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center">
+                    <div class="mb-4 md:mb-0">
+                        <h2 class="text-2xl font-bold text-gray-800" id="adminDeptTitle">Department Dashboard</h2>
+                        <p class="text-gray-600">Manage and resolve reported civic issues</p>
+                    </div>
+                    <div class="flex items-center space-x-4 mobile-stack">
+                        <div class="bg-blue-50 px-4 py-2 rounded-lg mobile-full-width mobile-text-center">
+                            <span class="text-gray-600">Welcome,</span>
+                            <span id="adminWelcomeName" class="font-medium ml-2"></span>
+                        </div>
+                        <div class="bg-green-50 px-4 py-2 rounded-lg mobile-full-width mobile-text-center">
+                            <span class="text-gray-600">Department:</span>
+                            <span id="currentDept" class="font-medium ml-2"></span>
+                        </div>
+                        <!-- Download Report Button - Only for Central Authority -->
+                        <button id="downloadReportBtn" class="btn-primary flex items-center mobile-full-width hidden">
+                            <i class="fas fa-download mr-2"></i>Download Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="card p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-blue-100 text-blue-600 mr-4">
+                            <i class="fas fa-exclamation-circle text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">Pending Issues</p>
+                            <h3 class="text-2xl font-bold" id="pendingCount">0</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="card p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-yellow-100 text-yellow-600 mr-4">
+                            <i class="fas fa-tools text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">In Progress</p>
+                            <h3 class="text-2xl font-bold" id="progressCount">0</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="card p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-green-100 text-green-600 mr-4">
+                            <i class="fas fa-check-circle text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">Resolved</p>
+                            <h3 class="text-2xl font-bold" id="resolvedCount">0</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Issues Table -->
+            <div class="card overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h3 class="text-lg font-medium text-gray-800">Department Issues</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Issue ID</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminIssuesList" class="bg-white divide-y divide-gray-200">
+                            <!-- Issues will be loaded here dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-white rounded-lg shadow-lg p-4 max-w-sm transform translate-x-full transition-transform duration-300 z-50">
+        <div class="flex items-center">
+            <i id="toastIcon" class="fas fa-check-circle text-green-500 text-xl mr-3"></i>
+            <div>
+                <h4 id="toastTitle" class="font-medium text-gray-800">Success</h4>
+                <p id="toastMessage" class="text-sm text-gray-600">Operation completed successfully</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Issue Detail Modal -->
+    <div id="issueModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl shadow-lg max-w-2xl w-full mx-4 max-h-screen overflow-y-auto">
+            <div class="p-6 border-b border-gray-200">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-xl font-bold text-gray-800">Issue Details</h3>
+                    <button id="closeModal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-6">
+                <div id="modalContent">
+                    <!-- Content will be loaded here dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl shadow-lg max-w-md w-full mx-4">
+            <div class="p-6">
+                <div class="text-center">
+                    <i class="fas fa-exclamation-triangle text-yellow-500 text-4xl mb-4"></i>
+                    <h3 class="text-xl font-bold text-gray-800 mb-2">Confirm Deletion</h3>
+                    <p class="text-gray-600 mb-6">Are you sure you want to delete this issue? This action cannot be undone.</p>
+                    <div class="flex justify-center space-x-4">
+                        <button id="cancelDelete" class="bg-gray-300 text-gray-700 px-6 py-2 rounded-lg font-medium hover:bg-gray-400 transition">Cancel</button>
+                        <button id="confirmDelete" class="bg-red-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-red-700 transition">Delete Issue</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Supabase with proper error handling
+        let supabase;
+        
+        function initializeSupabase() {
+            try {
+                const supabaseUrl = 'https://wmqvnkfikgsktrrcnvws.supabase.co';
+                const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZua2Zpa2dza3RycmNudndzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjE4MzY2MjMsImV4cCI6MjA3NzQxMjYyM30.n37eE2frHJWVvpfe9mbXNfiNcJZnkusDNBVEUlqBo_M';
+                
+                // Check if Supabase is available
+                if (typeof window.supabase !== 'undefined') {
+                    supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+                    console.log('Supabase initialized successfully');
+                    return true;
+                } else {
+                    console.error('Supabase library not loaded');
+                    showToast('Database connection failed. Please refresh the page.', 'error');
+                    return false;
+                }
+            } catch (error) {
+                console.error('Error initializing Supabase:', error);
+                showToast('Failed to initialize database connection', 'error');
+                return false;
+            }
+        }
+
+        // Global Variables
+        let currentDepartment = null;
+        let selectedLocation = null;
+        let issueToDelete = null;
+        let currentLocationMode = 'auto'; // 'auto' or 'manual'
+        let selectedIssueType = null;
+        let currentImageSource = null; // 'camera' or 'gallery'
+        let selectedImageFile = null;
+        let isSubmitting = false;
+        
+        // Department Mapping
+        const departmentMap = {
+            pothole: { name: "Public Works Department", class: "department-public-works", code: "public-works" },
+            garbage: { name: "Municipal Corporation", class: "department-municipal", code: "municipal" },
+            streetlight: { name: "Electricity Department", class: "department-electricity", code: "electricity" },
+            water: { name: "Water Department", class: "department-water", code: "water" },
+            drainage: { name: "Public Works Department", class: "department-public-works", code: "public-works" },
+            other: { name: "Municipal Corporation", class: "department-municipal", code: "municipal" }
+        };
+
+        // Helper function to get department code from department name
+        function getDepartmentCode(departmentName) {
+            const departmentNameMap = {
+                "Electricity Department": "electricity",
+                "Water Supply Department": "water",
+                "Municipal Corporation": "municipal",
+                "Public Works Department": "public-works",
+                "Central Authority": "central-authority"
+            };
+            return departmentNameMap[departmentName] || "municipal";
+        }
+
+        // Toast Notification Function
+        function showToast(message, type) {
+            console.log('Showing toast:', type, message);
+            const toast = document.getElementById('toast');
+            const toastIcon = document.getElementById('toastIcon');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastMessage = document.getElementById('toastMessage');
+            
+            if (!toast || !toastIcon || !toastTitle || !toastMessage) return;
+            
+            // Set toast style based on type
+            let iconClass = 'fas fa-info-circle';
+            let title = 'Info';
+            
+            switch(type) {
+                case 'success':
+                    iconClass = 'fas fa-check-circle text-green-500';
+                    title = 'Success';
+                    break;
+                case 'error':
+                    iconClass = 'fas fa-exclamation-circle text-red-500';
+                    title = 'Error';
+                    break;
+                case 'warning':
+                    iconClass = 'fas fa-exclamation-triangle text-yellow-500';
+                    title = 'Warning';
+                    break;
+                case 'info':
+                    iconClass = 'fas fa-info-circle text-blue-500';
+                    title = 'Info';
+                    break;
+            }
+            
+            toastIcon.className = iconClass + ' text-xl mr-3';
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            
+            // Show toast
+            toast.classList.remove('translate-x-full');
+            
+            // Hide toast after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('translate-x-full');
+            }, 3000);
+        }
+
+        // Real-time Statistics Functions
+        async function loadRealTimeStats() {
+            if (!supabase) return;
+            
+            try {
+                // Fetch all issues
+                const { data: issues, error } = await supabase
+                    .from('issues')
+                    .select('*');
+                
+                if (error) throw error;
+                
+                if (!issues) return;
+                
+                // Calculate statistics
+                const totalIssues = issues.length;
+                const resolvedIssues = issues.filter(issue => issue.status === 'resolved').length;
+                const resolutionRate = totalIssues > 0 ? Math.round((resolvedIssues / totalIssues) * 100) : 0;
+                
+                // Get unique departments with active issues
+                const activeDepts = [...new Set(issues.map(issue => issue.department_code))].length;
+                
+                // Calculate satisfaction (simulated - in a real app, this would come from user ratings)
+                // For now, we'll base it on resolution rate with some randomness
+                const satisfactionRate = Math.min(95, Math.max(70, resolutionRate + 10));
+                
+                // Update the UI with animation
+                updateCounterWithAnimation('issuesReported', totalIssues);
+                updateCounterWithAnimation('issuesResolved', resolutionRate);
+                updateCounterWithAnimation('activeDepartments', activeDepts);
+                updateCounterWithAnimation('satisfactionRate', satisfactionRate);
+                
+                // Update progress bars
+                document.getElementById('resolvedProgress').style.width = `${resolutionRate}%`;
+                document.getElementById('satisfactionProgress').style.width = `${satisfactionRate}%`;
+                
+                // Update department counts for admin selection
+                updateDepartmentCounts(issues);
+                
+                // Load recent activity
+                loadRecentActivity(issues);
+                
+            } catch (error) {
+                console.error('Error loading real-time stats:', error);
+            }
+        }
+        
+        function updateDepartmentCounts(issues) {
+            // Count pending issues by department
+            const deptCounts = {
+                electricity: issues.filter(issue => issue.department_code === 'electricity' && issue.status === 'pending').length,
+                water: issues.filter(issue => issue.department_code === 'water' && issue.status === 'pending').length,
+                municipal: issues.filter(issue => issue.department_code === 'municipal' && issue.status === 'pending').length,
+                'public-works': issues.filter(issue => issue.department_code === 'public-works' && issue.status === 'pending').length
+            };
+            
+            // Update the counts in the UI
+            document.getElementById('electricityCount').textContent = deptCounts.electricity;
+            document.getElementById('waterCount').textContent = deptCounts.water;
+            document.getElementById('municipalCount').textContent = deptCounts.municipal;
+            document.getElementById('publicWorksCount').textContent = deptCounts['public-works'];
+        }
+        
+        function updateCounterWithAnimation(elementId, targetValue) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            
+            const currentValue = parseInt(element.textContent) || 0;
+            const duration = 1000; // 1 second
+            const step = (targetValue - currentValue) / (duration / 16); // 60fps
+            
+            let current = currentValue;
+            const timer = setInterval(() => {
+                current += step;
+                if ((step > 0 && current >= targetValue) || (step < 0 && current <= targetValue)) {
+                    clearInterval(timer);
+                    current = targetValue;
+                    // Add pulse animation when value updates
+                    element.classList.add('realtime-update');
+                    setTimeout(() => {
+                        element.classList.remove('realtime-update');
+                    }, 500);
+                }
+                element.textContent = Math.round(current);
+            }, 16);
+        }
+        
+        function loadRecentActivity(issues) {
+            const recentActivityContainer = document.getElementById('recentActivity');
+            if (!recentActivityContainer) return;
+            
+            // Sort issues by creation date (newest first)
+            const sortedIssues = issues.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            
+            // Take the 5 most recent issues
+            const recentIssues = sortedIssues.slice(0, 5);
+            
+            if (recentIssues.length === 0) {
+                recentActivityContainer.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-inbox text-3xl mb-2"></i>
+                        <p>No recent activity yet</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            recentActivityContainer.innerHTML = recentIssues.map(issue => `
+                <div class="flex items-start p-4 bg-gray-50 rounded-lg">
+                    <div class="mr-4 mt-1">
+                        <div class="w-10 h-10 rounded-full ${getStatusColor(issue.status)} flex items-center justify-center">
+                            <i class="fas ${getStatusIcon(issue.status)} text-white text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex justify-between items-start">
+                            <h4 class="font-medium text-gray-800">${issue.issue_type.charAt(0).toUpperCase() + issue.issue_type.slice(1)} Issue</h4>
+                            <span class="text-sm text-gray-500">${formatTimeAgo(new Date(issue.created_at))}</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-1">${issue.description.length > 100 ? issue.description.substring(0, 100) + '...' : issue.description}</p>
+                        <div class="flex items-center mt-2 text-sm text-gray-500">
+                            <i class="fas fa-map-marker-alt mr-1"></i>
+                            <span>${issue.location.address ? issue.location.address.split(',')[0] : 'Location not specified'}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function getStatusColor(status) {
+            switch(status) {
+                case 'pending': return 'bg-yellow-500';
+                case 'in-progress': return 'bg-blue-500';
+                case 'resolved': return 'bg-green-500';
+                default: return 'bg-gray-500';
+            }
+        }
+        
+        function getStatusIcon(status) {
+            switch(status) {
+                case 'pending': return 'fa-clock';
+                case 'in-progress': return 'fa-tools';
+                case 'resolved': return 'fa-check';
+                default: return 'fa-question';
+            }
+        }
+        
+        function formatTimeAgo(date) {
+            const now = new Date();
+            const diffInSeconds = Math.floor((now - date) / 1000);
+            
+            if (diffInSeconds < 60) return 'Just now';
+            if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} minutes ago`;
+            if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)} hours ago`;
+            return `${Math.floor(diffInSeconds / 86400)} days ago`;
+        }
+
+        // Generate PDF Report for Central Authority
+        async function generatePDFReport() {
+            if (!supabase) return;
+            
+            try {
+                showToast('Generating report...', 'info');
+                
+                // Fetch all issues
+                const { data: issues, error } = await supabase
+                    .from('issues')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                
+                if (error) throw error;
+                
+                if (!issues || issues.length === 0) {
+                    showToast('No issues found to generate report', 'warning');
+                    return;
+                }
+                
+                // Create PDF
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                // Add title
+                doc.setFontSize(20);
+                doc.setTextColor(40, 53, 147);
+                doc.text('Jalna Civic Issues Report', 105, 15, { align: 'center' });
+                
+                // Add date
+                doc.setFontSize(10);
+                doc.setTextColor(100, 100, 100);
+                doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 105, 22, { align: 'center' });
+                
+                // Summary statistics
+                const totalIssues = issues.length;
+                const pendingIssues = issues.filter(issue => issue.status === 'pending').length;
+                const inProgressIssues = issues.filter(issue => issue.status === 'in-progress').length;
+                const resolvedIssues = issues.filter(issue => issue.status === 'resolved').length;
+                
+                // Department-wise breakdown
+                const deptBreakdown = {};
+                issues.forEach(issue => {
+                    if (!deptBreakdown[issue.department]) {
+                        deptBreakdown[issue.department] = { total: 0, pending: 0, inProgress: 0, resolved: 0 };
+                    }
+                    deptBreakdown[issue.department].total++;
+                    deptBreakdown[issue.department][issue.status]++;
+                });
+                
+                // Add summary section
+                doc.setFontSize(14);
+                doc.setTextColor(0, 0, 0);
+                doc.text('Summary', 14, 35);
+                
+                doc.setFontSize(10);
+                doc.text(`Total Issues: ${totalIssues}`, 14, 45);
+                doc.text(`Pending: ${pendingIssues}`, 14, 52);
+                doc.text(`In Progress: ${inProgressIssues}`, 14, 59);
+                doc.text(`Resolved: ${resolvedIssues}`, 14, 66);
+                
+                // Add department breakdown
+                let yPos = 80;
+                doc.setFontSize(14);
+                doc.text('Department Breakdown', 14, yPos);
+                yPos += 10;
+                
+                doc.setFontSize(10);
+                for (const dept in deptBreakdown) {
+                    if (yPos > 250) {
+                        doc.addPage();
+                        yPos = 20;
+                    }
+                    doc.text(`${dept}: ${deptBreakdown[dept].total} issues`, 14, yPos);
+                    doc.text(`  - Pending: ${deptBreakdown[dept].pending}`, 20, yPos + 5);
+                    doc.text(`  - In Progress: ${deptBreakdown[dept].inProgress}`, 20, yPos + 10);
+                    doc.text(`  - Resolved: ${deptBreakdown[dept].resolved}`, 20, yPos + 15);
+                    yPos += 25;
+                }
+                
+                // Add issues table
+                yPos += 10;
+                if (yPos > 200) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+                
+                doc.setFontSize(14);
+                doc.text('All Issues (Date Wise)', 14, yPos);
+                yPos += 10;
+                
+                // Prepare table data
+                const tableData = issues.map(issue => [
+                    issue.issue_id,
+                    issue.issue_type,
+                    issue.department,
+                    issue.status,
+                    new Date(issue.created_at).toLocaleDateString(),
+                    issue.location.address ? issue.location.address.substring(0, 30) + '...' : 'N/A'
+                ]);
+                
+                // Add table
+                doc.autoTable({
+                    startY: yPos,
+                    head: [['ID', 'Type', 'Department', 'Status', 'Date', 'Location']],
+                    body: tableData,
+                    theme: 'grid',
+                    headStyles: { fillColor: [30, 58, 138] },
+                    styles: { fontSize: 8, cellPadding: 2 },
+                    columnStyles: {
+                        0: { cellWidth: 25 },
+                        1: { cellWidth: 25 },
+                        2: { cellWidth: 35 },
+                        3: { cellWidth: 25 },
+                        4: { cellWidth: 25 },
+                        5: { cellWidth: 55 }
+                    }
+                });
+                
+                // Save the PDF
+                doc.save(`Jalna_Civic_Issues_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+                
+                showToast('Report generated successfully!', 'success');
+                
+            } catch (error) {
+                console.error('Error generating PDF report:', error);
+                showToast('Error generating report: ' + error.message, 'error');
+            }
+        }
+        
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', async function() {
+            console.log('DOM loaded, initializing application...');
+            
+            // Initialize Supabase first
+            if (!initializeSupabase()) {
+                console.error('Failed to initialize Supabase');
+                return;
+            }
+            
+            // Load real-time statistics
+            loadRealTimeStats();
+            
+            // Set up real-time subscription for stats updates
+            if (supabase) {
+                const subscription = supabase
+                    .channel('public:issues')
+                    .on('postgres_changes', 
+                        { event: '*', schema: 'public', table: 'issues' }, 
+                        (payload) => {
+                            console.log('Real-time update received:', payload);
+                            // Refresh stats when issues change
+                            loadRealTimeStats();
+                        }
+                    )
+                    .subscribe();
+            }
+            
+            // Check if user is already authenticated
+            const { data: { session } } = await supabase.auth.getSession();
+            
+            if (session) {
+                // User is authenticated, check their role
+                const userRole = session.user.user_metadata?.role;
+                const userName = session.user.user_metadata?.full_name || session.user.email;
+                const userDepartment = session.user.user_metadata?.department;
+                
+                if (userRole === 'citizen') {
+                    document.getElementById('userWelcomeName').textContent = userName;
+                    showUserDashboard();
+                } else if (userRole === 'admin') {
+                    document.getElementById('adminWelcomeName').textContent = userName;
+                    
+                    // Set department from user metadata
+                    if (userDepartment) {
+                        currentDepartment = userDepartment;
+                        localStorage.setItem('currentDepartment', currentDepartment);
+                        showAdminDashboard();
+                    } else {
+                        // Check if department is already selected
+                        const savedDept = localStorage.getItem('currentDepartment');
+                        if (savedDept) {
+                            currentDepartment = savedDept;
+                            showAdminDashboard();
+                        } else {
+                            showDeptSelection();
+                        }
+                    }
+                } else {
+                    // User doesn't have a role, sign them out
+                    await supabase.auth.signOut();
+                    showLandingPage();
+                }
+            } else {
+                // User is not authenticated, show landing page
+                showLandingPage();
+            }
+            
+            setupEventListeners();
+            
+            // Set up auth state change listener
+            supabase.auth.onAuthStateChange(async (event, session) => {
+                console.log('Auth state changed:', event);
+                
+                if (event === 'SIGNED_IN' && session) {
+                    const userRole = session.user.user_metadata?.role;
+                    const userName = session.user.user_metadata?.full_name || session.user.email;
+                    const userDepartment = session.user.user_metadata?.department;
+                    
+                    if (userRole === 'citizen') {
+                        document.getElementById('userWelcomeName').textContent = userName;
+                        showUserDashboard();
+                    } else if (userRole === 'admin') {
+                        document.getElementById('adminWelcomeName').textContent = userName;
+                        
+                        // Set department from user metadata if available
+                        if (userDepartment) {
+                            currentDepartment = userDepartment;
+                            localStorage.setItem('currentDepartment', currentDepartment);
+                            showAdminDashboard();
+                        } else {
+                            showDeptSelection();
+                        }
+                    }
+                } else if (event === 'SIGNED_OUT') {
+                    currentDepartment = null;
+                    localStorage.removeItem('currentDepartment');
+                    showLandingPage();
+                }
+            });
+            
+            console.log('Application initialized successfully');
+        });
+        
+        function setupEventListeners() {
+            console.log('Setting up event listeners...');
+            
+            // Navigation buttons
+            const homeBtn = document.getElementById('homeBtn');
+            const userAccessBtn = document.getElementById('userAccessBtn');
+            const adminAccessBtn = document.getElementById('adminAccessBtn');
+            const userReportIssueBtn = document.getElementById('userReportIssueBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+            const backToDashboard = document.getElementById('backToDashboard');
+            const startReportingBtn = document.getElementById('startReportingBtn');
+            const downloadReportBtn = document.getElementById('downloadReportBtn');
+            
+            if (homeBtn) homeBtn.addEventListener('click', showLandingPage);
+            if (userAccessBtn) userAccessBtn.addEventListener('click', function() {
+                window.location.href = 'auth.html?role=citizen';
+            });
+            if (adminAccessBtn) adminAccessBtn.addEventListener('click', function() {
+                window.location.href = 'auth.html?role=admin';
+            });
+            if (userReportIssueBtn) userReportIssueBtn.addEventListener('click', showReportIssue);
+            if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+            if (backToDashboard) backToDashboard.addEventListener('click', showUserDashboard);
+            if (startReportingBtn) startReportingBtn.addEventListener('click', showReportIssue);
+            if (downloadReportBtn) downloadReportBtn.addEventListener('click', generatePDFReport);
+            
+            // Department selection
+            const deptButtons = document.querySelectorAll('.dept-selection-btn');
+            deptButtons.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    currentDepartment = this.getAttribute('data-dept');
+                    localStorage.setItem('currentDepartment', currentDepartment);
+                    showAdminDashboard();
+                });
+            });
+            
+            // Report issue form
+            const issueForm = document.getElementById('issueForm');
+            const detectLocationBtn = document.getElementById('detectLocationBtn');
+            const cancelReport = document.getElementById('cancelReport');
+            
+            if (issueForm) issueForm.addEventListener('submit', handleIssueSubmit);
+            if (detectLocationBtn) detectLocationBtn.addEventListener('click', detectLocation);
+            if (cancelReport) cancelReport.addEventListener('click', cancelReport);
+            
+            // Issue type selection
+            const issueTypeOptions = document.querySelectorAll('.issue-type-option');
+            issueTypeOptions.forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.issue-type-option').forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    
+                    selectedIssueType = this.getAttribute('data-type');
+                    const issueTypeInput = document.getElementById('issueType');
+                    if (issueTypeInput) issueTypeInput.value = selectedIssueType;
+                    updateAssignedDepartment(selectedIssueType);
+                    
+                    // Clear any previous error
+                    const issueTypeError = document.getElementById('issueTypeError');
+                    if (issueTypeError) issueTypeError.classList.add('hidden');
+                });
+            });
+            
+            // Location mode selection
+            const autoLocationBtn = document.getElementById('autoLocationBtn');
+            const manualLocationBtn = document.getElementById('manualLocationBtn');
+            const saveManualLocation = document.getElementById('saveManualLocation');
+            
+            if (autoLocationBtn) autoLocationBtn.addEventListener('click', () => switchLocationMode('auto'));
+            if (manualLocationBtn) manualLocationBtn.addEventListener('click', () => switchLocationMode('manual'));
+            if (saveManualLocation) saveManualLocation.addEventListener('click', saveManualLocationHandler);
+            
+            // Modal close
+            const closeModalBtn = document.getElementById('closeModal');
+            const issueModal = document.getElementById('issueModal');
+            
+            if (closeModalBtn) closeModalBtn.addEventListener('click', closeModalHandler);
+            if (issueModal) issueModal.addEventListener('click', function(e) {
+                if (e.target === this) closeModalHandler();
+            });
+            
+            // Delete modal events
+            const cancelDelete = document.getElementById('cancelDelete');
+            const confirmDelete = document.getElementById('confirmDelete');
+            const deleteModal = document.getElementById('deleteModal');
+            
+            if (cancelDelete) cancelDelete.addEventListener('click', closeDeleteModal);
+            if (confirmDelete) confirmDelete.addEventListener('click', confirmDeleteIssue);
+            if (deleteModal) deleteModal.addEventListener('click', function(e) {
+                if (e.target === this) closeDeleteModal();
+            });
+            
+            // Image upload options - COMPLETELY REWORKED FOR MOBILE
+            const cameraOption = document.getElementById('cameraOption');
+            const galleryOption = document.getElementById('galleryOption');
+            const cameraInput = document.getElementById('cameraInput');
+            const galleryInput = document.getElementById('galleryInput');
+            const removeImageBtn = document.getElementById('removeImageBtn');
+            
+            // NEW APPROACH: Direct file input integration
+            if (cameraInput) {
+                cameraInput.addEventListener('change', function(e) {
+                    handleImageUpload(e, 'camera');
+                    // Reset the active state
+                    if (cameraOption) cameraOption.classList.remove('active');
+                    if (galleryOption) galleryOption.classList.remove('active');
+                });
+            }
+            
+            if (galleryInput) {
+                galleryInput.addEventListener('change', function(e) {
+                    handleImageUpload(e, 'gallery');
+                    // Reset the active state
+                    if (cameraOption) cameraOption.classList.remove('active');
+                    if (galleryOption) galleryOption.classList.remove('active');
+                });
+            }
+            
+            // Set up click handlers for the visual options
+            if (cameraOption) {
+                cameraOption.addEventListener('click', function() {
+                    cameraOption.classList.add('active');
+                    galleryOption.classList.remove('active');
+                    currentImageSource = 'camera';
+                    // Directly trigger the file input
+                    if (cameraInput) cameraInput.click();
+                });
+            }
+            
+            if (galleryOption) {
+                galleryOption.addEventListener('click', function() {
+                    galleryOption.classList.add('active');
+                    cameraOption.classList.remove('active');
+                    currentImageSource = 'gallery';
+                    // Directly trigger the file input
+                    if (galleryInput) galleryInput.click();
+                });
+            }
+            
+            if (removeImageBtn) {
+                removeImageBtn.addEventListener('click', function() {
+                    removeImage();
+                });
+            }
+            
+            console.log('Event listeners setup completed');
+        }
+        
+        // Location Mode Functions
+        function switchLocationMode(mode) {
+            console.log('Switching location mode to:', mode);
+            currentLocationMode = mode;
+            
+            const autoLocationBtn = document.getElementById('autoLocationBtn');
+            const manualLocationBtn = document.getElementById('manualLocationBtn');
+            const autoLocationSection = document.getElementById('autoLocationSection');
+            const manualLocationSection = document.getElementById('manualLocationSection');
+            
+            // Update button states
+            if (autoLocationBtn && manualLocationBtn) {
+                autoLocationBtn.classList.toggle('active', mode === 'auto');
+                manualLocationBtn.classList.toggle('active', mode === 'manual');
+            }
+            
+            // Show/hide sections
+            if (autoLocationSection) autoLocationSection.classList.toggle('hidden', mode !== 'auto');
+            if (manualLocationSection) manualLocationSection.classList.toggle('hidden', mode !== 'manual');
+            
+            // Reset selected location when switching modes
+            if (mode === 'manual') {
+                selectedLocation = null;
+                const locationDetails = document.getElementById('locationDetails');
+                if (locationDetails) locationDetails.classList.add('hidden');
+            }
+        }
+        
+        function saveManualLocationHandler() {
+            console.log('Saving manual location');
+            const manualAddress = document.getElementById('manualAddress').value;
+            const manualLatitude = document.getElementById('manualLatitude').value;
+            const manualLongitude = document.getElementById('manualLongitude').value;
+            
+            if (!manualAddress.trim()) {
+                showToast('Please enter a complete address', 'error');
+                return;
+            }
+            
+            // Use provided coordinates or default Jalna coordinates
+            const lat = manualLatitude ? parseFloat(manualLatitude) : 19.8369;
+            const lng = manualLongitude ? parseFloat(manualLongitude) : 75.8814;
+            
+            selectedLocation = {
+                lat: lat,
+                lng: lng,
+                address: manualAddress,
+                raw_address: {},
+                manual: true
+            };
+            
+            const locationDetails = document.getElementById('locationDetails');
+            const locationAddress = document.getElementById('locationAddress');
+            const locationCoordinates = document.getElementById('locationCoordinates');
+            
+            if (locationDetails) locationDetails.classList.remove('hidden');
+            if (locationAddress) {
+                locationAddress.innerHTML = `
+                    <strong>Address:</strong> ${manualAddress}
+                `;
+            }
+            if (locationCoordinates) locationCoordinates.textContent = `Coordinates: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            
+            // Clear location error
+            const locationError = document.getElementById('locationError');
+            if (locationError) locationError.classList.add('hidden');
+            
+            showToast('Manual location saved successfully!', 'success');
+        }
+        
+        function showLandingPage() {
+            console.log('Showing landing page');
+            hideAllSections();
+            document.getElementById('landingPage').classList.remove('hidden');
+            document.getElementById('statsSection').classList.remove('hidden');
+            document.getElementById('logoutBtn').classList.add('hidden');
+            
+            // Refresh stats when showing landing page
+            loadRealTimeStats();
+        }
+        
+        function showUserDashboard() {
+            console.log('Showing user dashboard');
+            hideAllSections();
+            document.getElementById('userDashboard').classList.remove('hidden');
+            document.getElementById('logoutBtn').classList.remove('hidden');
+            loadUserIssues();
+        }
+        
+        function showDeptSelection() {
+            console.log('Showing department selection');
+            hideAllSections();
+            document.getElementById('deptSelectionSection').classList.remove('hidden');
+            document.getElementById('logoutBtn').classList.remove('hidden');
+        }
+        
+        function showReportIssue() {
+            console.log('Showing report issue section');
+            hideAllSections();
+            document.getElementById('reportIssueSection').classList.remove('hidden');
+            document.getElementById('logoutBtn').classList.remove('hidden');
+            resetReportForm();
+        }
+        
+        function showAdminDashboard() {
+            if (!currentDepartment) {
+                showDeptSelection();
+                return;
+            }
+            
+            console.log('Showing admin dashboard for department:', currentDepartment);
+            hideAllSections();
+            document.getElementById('adminDashboard').classList.remove('hidden');
+            document.getElementById('logoutBtn').classList.remove('hidden');
+            
+            const adminDeptTitle = document.getElementById('adminDeptTitle');
+            if (adminDeptTitle) {
+                adminDeptTitle.textContent = `${currentDepartment.charAt(0).toUpperCase() + currentDepartment.slice(1)} Department Dashboard`;
+            }
+            
+            // Get department name from mapping
+            let deptName = "Department";
+            for (const key in departmentMap) {
+                if (departmentMap[key].code === currentDepartment) {
+                    deptName = departmentMap[key].name;
+                    break;
+                }
+            }
+            
+            // Handle central authority
+            if (currentDepartment === 'central-authority') {
+                deptName = "Central Authority";
+                adminDeptTitle.textContent = "Central Authority Dashboard";
+                
+                // Show download report button
+                const downloadReportBtn = document.getElementById('downloadReportBtn');
+                if (downloadReportBtn) downloadReportBtn.classList.remove('hidden');
+            } else {
+                // Hide download report button for regular departments
+                const downloadReportBtn = document.getElementById('downloadReportBtn');
+                if (downloadReportBtn) downloadReportBtn.classList.add('hidden');
+            }
+            
+            const currentDept = document.getElementById('currentDept');
+            if (currentDept) currentDept.textContent = deptName;
+            
+            loadAdminIssues();
+        }
+        
+        function hideAllSections() {
+            console.log('Hiding all sections');
+            const sections = [
+                'landingPage',
+                'statsSection',
+                'deptSelectionSection', 
+                'userDashboard',
+                'reportIssueSection',
+                'adminDashboard'
+            ];
+            
+            sections.forEach(section => {
+                const element = document.getElementById(section);
+                if (element) {
+                    element.classList.add('hidden');
+                }
+            });
+        }
+        
+        function resetReportForm() {
+            console.log('Resetting report form');
+            const form = document.getElementById('issueForm');
+            if (form) form.reset();
+            
+            const imagePreview = document.getElementById('imagePreview');
+            const locationDetails = document.getElementById('locationDetails');
+            const locationStatus = document.getElementById('locationStatus');
+            const assignedDepartment = document.getElementById('assignedDepartment');
+            const cameraOption = document.getElementById('cameraOption');
+            const galleryOption = document.getElementById('galleryOption');
+            const cameraInput = document.getElementById('cameraInput');
+            const galleryInput = document.getElementById('galleryInput');
+            
+            if (imagePreview) imagePreview.classList.add('hidden');
+            if (locationDetails) locationDetails.classList.add('hidden');
+            if (locationStatus) locationStatus.innerHTML = '<i class="fas fa-map-marker-alt text-red-500 mr-2"></i><span>Click the button below to detect your current location</span>';
+            
+            const issueTypeOptions = document.querySelectorAll('.issue-type-option');
+            issueTypeOptions.forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            
+            if (assignedDepartment) assignedDepartment.innerHTML = '<p class="text-gray-600">Select an issue type to assign a department</p>';
+            selectedLocation = null;
+            selectedIssueType = null;
+            currentImageSource = null;
+            selectedImageFile = null;
+            isSubmitting = false;
+            
+            // Reset image upload options and inputs
+            if (cameraOption) cameraOption.classList.remove('active');
+            if (galleryOption) galleryOption.classList.remove('active');
+            if (cameraInput) cameraInput.value = '';
+            if (galleryInput) galleryInput.value = '';
+            
+            // Clear all error messages
+            const errorElements = document.querySelectorAll('[id$="Error"]');
+            errorElements.forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            // Reset to auto location mode
+            switchLocationMode('auto');
+        }
+        
+        function cancelReport() {
+            console.log('Canceling report');
+            showUserDashboard();
+        }
+        
+        function handleImageUpload(e, source) {
+            console.log('Handling image upload from:', source);
+            const file = e.target.files[0];
+            if (file) {
+                // Check file size (max 5MB)
+                if (file.size > 5 * 1024 * 1024) {
+                    showToast('Image size should be less than 5MB', 'error');
+                    return;
+                }
+                
+                // Check file type
+                if (!file.type.match('image.*')) {
+                    showToast('Please select an image file', 'error');
+                    return;
+                }
+                
+                selectedImageFile = file;
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imagePreview = document.getElementById('imagePreview');
+                    const previewImg = document.getElementById('previewImg');
+                    
+                    if (imagePreview) imagePreview.classList.remove('hidden');
+                    if (previewImg) previewImg.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+                
+                // Clear image error
+                const imageError = document.getElementById('imageError');
+                if (imageError) imageError.classList.add('hidden');
+                
+                showToast('Image selected successfully!', 'success');
+            } else {
+                console.log('No file selected');
+            }
+        }
+        
+        function removeImage() {
+            console.log('Removing image');
+            const imagePreview = document.getElementById('imagePreview');
+            const previewImg = document.getElementById('previewImg');
+            const cameraOption = document.getElementById('cameraOption');
+            const galleryOption = document.getElementById('galleryOption');
+            const cameraInput = document.getElementById('cameraInput');
+            const galleryInput = document.getElementById('galleryInput');
+            
+            if (imagePreview) imagePreview.classList.add('hidden');
+            if (previewImg) previewImg.src = '';
+            if (cameraOption) cameraOption.classList.remove('active');
+            if (galleryOption) galleryOption.classList.remove('active');
+            if (cameraInput) cameraInput.value = '';
+            if (galleryInput) galleryInput.value = '';
+            
+            selectedImageFile = null;
+            currentImageSource = null;
+            
+            showToast('Image removed', 'info');
+        }
+        
+        async function detectLocation() {
+            console.log('Detecting location');
+            
+            // Check if geolocation is available
+            if (!navigator.geolocation) {
+                showToast('Geolocation is not supported by your browser', 'error');
+                return;
+            }
+            
+            const locationStatus = document.getElementById('locationStatus');
+            if (locationStatus) {
+                locationStatus.innerHTML = '<i class="fas fa-spinner fa-spin text-blue-500 mr-2"></i><span>Detecting your location...</span>';
+            }
+            
+            // Set a timeout for location detection
+            const locationTimeout = setTimeout(() => {
+                if (locationStatus) {
+                    locationStatus.innerHTML = '<i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i><span>Taking longer than expected. Please ensure location services are enabled.</span>';
+                }
+            }, 10000); // 10 seconds timeout
+            
+            // Request location with improved options for mobile
+            const options = {
+                enableHighAccuracy: true,
+                timeout: 15000, // 15 seconds
+                maximumAge: 60000 // Cache location for 1 minute
+            };
+            
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    clearTimeout(locationTimeout);
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    console.log('Location detected:', lat, lng);
+                    
+                    // Immediately show coordinates while fetching address
+                    selectedLocation = {
+                        lat: lat,
+                        lng: lng,
+                        address: `Coordinates: ${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+                        raw_address: {}
+                    };
+                    
+                    const locationDetails = document.getElementById('locationDetails');
+                    const locationAddress = document.getElementById('locationAddress');
+                    const locationCoordinates = document.getElementById('locationCoordinates');
+                    
+                    if (locationDetails) locationDetails.classList.remove('hidden');
+                    if (locationAddress) {
+                        locationAddress.innerHTML = `
+                            <strong>Address:</strong> Coordinates: ${lat.toFixed(6)}, ${lng.toFixed(6)}
+                        `;
+                    }
+                    if (locationCoordinates) locationCoordinates.textContent = `Coordinates: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                    if (locationStatus) locationStatus.innerHTML = '<i class="fas fa-check-circle text-green-500 mr-2"></i><span>Location detected (fetching address...)</span>';
+                    
+                    // Clear location error
+                    const locationError = document.getElementById('locationError');
+                    if (locationError) locationError.classList.add('hidden');
+                    
+                    // Try to get address details in background
+                    try {
+                        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+                        const data = await response.json();
+                        
+                        let address = 'Address not available';
+                        
+                        if (data.display_name) {
+                            address = data.display_name;
+                        }
+                        
+                        selectedLocation = {
+                            lat: lat,
+                            lng: lng,
+                            address: address,
+                            raw_address: data.address || {}
+                        };
+                        
+                        if (locationAddress) {
+                            locationAddress.innerHTML = `
+                                <strong>Address:</strong> ${address}
+                            `;
+                        }
+                        if (locationStatus) locationStatus.innerHTML = '<i class="fas fa-check-circle text-green-500 mr-2"></i><span>Location detected successfully!</span>';
+                        
+                    } catch (error) {
+                        console.error('Error with reverse geocoding:', error);
+                        // We already have coordinates, so no need to show error
+                        if (locationStatus) locationStatus.innerHTML = '<i class="fas fa-check-circle text-green-500 mr-2"></i><span>Location detected (address details not available)</span>';
+                    }
+                },
+                (error) => {
+                    clearTimeout(locationTimeout);
+                    let errorMessage = 'Error detecting location';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage = 'Location access denied. Please enable location permissions in your browser settings or use manual location input.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage = 'Location information is unavailable. Please check your device location settings or use manual location input.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage = 'Location request timed out. Please try again or use manual location input.';
+                            break;
+                    }
+                    
+                    showToast(errorMessage, 'error');
+                    const locationStatus = document.getElementById('locationStatus');
+                    if (locationStatus) {
+                        locationStatus.innerHTML = `<i class="fas fa-exclamation-triangle text-red-500 mr-2"></i><span>${errorMessage}</span>`;
+                    }
+                },
+                options
+            );
+        }
+        
+        function updateAssignedDepartment(issueType) {
+            console.log('Updating assigned department for:', issueType);
+            const deptInfo = departmentMap[issueType];
+            const assignedDepartment = document.getElementById('assignedDepartment');
+            
+            if (deptInfo && assignedDepartment) {
+                assignedDepartment.innerHTML = `
+                    <div class="flex items-center">
+                        <div class="w-3 h-8 rounded-full ${deptInfo.class.replace('department-', 'bg-')}-500 mr-3"></div>
+                        <div>
+                            <h4 class="font-medium text-gray-800">${deptInfo.name}</h4>
+                            <p class="text-sm text-gray-600">This issue will be automatically forwarded to the concerned department</p>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        
+        async function handleIssueSubmit(e) {
+            e.preventDefault();
+            console.log('Handling issue submission');
+            
+            // Prevent multiple submissions
+            if (isSubmitting) {
+                showToast('Please wait, your issue is being submitted...', 'info');
+                return;
+            }
+            
+            isSubmitting = true;
+            
+            // Update button state
+            const submitBtn = document.getElementById('submitReportBtn');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<div class="loading-spinner mr-2"></div>Submitting...';
+            }
+            
+            // Check if Supabase is initialized
+            if (!supabase) {
+                showToast('Database connection not available. Please refresh the page.', 'error');
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit Report';
+                }
+                return;
+            }
+            
+            // Check if user is authenticated
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                showToast('Please login to report an issue', 'error');
+                window.location.href = 'auth.html?role=citizen';
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit Report';
+                }
+                return;
+            }
+            
+            // Reset all error messages
+            const errorElements = document.querySelectorAll('[id$="Error"]');
+            errorElements.forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            let isValid = true;
+            
+            // Validate issue type
+            if (!selectedIssueType) {
+                const issueTypeError = document.getElementById('issueTypeError');
+                if (issueTypeError) issueTypeError.classList.remove('hidden');
+                isValid = false;
+            }
+            
+            // Validate description
+            const description = document.getElementById('issueDescription').value;
+            if (!description.trim()) {
+                const descriptionError = document.getElementById('descriptionError');
+                if (descriptionError) descriptionError.classList.remove('hidden');
+                isValid = false;
+            }
+            
+            // Validate image
+            if (!selectedImageFile) {
+                const imageError = document.getElementById('imageError');
+                if (imageError) imageError.classList.remove('hidden');
+                isValid = false;
+            }
+            
+            // Validate location
+            if (!selectedLocation) {
+                const locationError = document.getElementById('locationError');
+                if (locationError) locationError.classList.remove('hidden');
+                isValid = false;
+            }
+            
+            if (!isValid) {
+                showToast('Please fill in all required fields', 'error');
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit Report';
+                }
+                return;
+            }
+            
+            try {
+                showToast('Submitting issue...', 'info');
+                
+                // Generate unique identifiers
+                const issueId = 'ISSUE-' + Math.random().toString(36).substring(2, 9).toUpperCase();
+                const userId = session.user.id;
+                
+                // Upload image to Supabase Storage
+                const fileExt = selectedImageFile.name.split('.').pop();
+                const fileName = `${issueId}-${Date.now()}.${fileExt}`;
+                
+                console.log('Uploading image to Supabase storage...');
+                const { data: imageData, error: uploadError } = await supabase.storage
+                    .from('issue-images')
+                    .upload(fileName, selectedImageFile);
+                
+                if (uploadError) {
+                    console.error('Image upload error:', uploadError);
+                    throw uploadError;
+                }
+                
+                // Get public URL for the image
+                const { data: { publicUrl } } = supabase.storage
+                    .from('issue-images')
+                    .getPublicUrl(fileName);
+                
+                // Prepare issue data for Supabase
+                const issueData = {
+                    issue_id: issueId,
+                    issue_type: selectedIssueType,
+                    description: description,
+                    image_url: publicUrl,
+                    location: selectedLocation,
+                    department: departmentMap[selectedIssueType].name,
+                    department_code: departmentMap[selectedIssueType].code,
+                    status: 'pending',
+                    user_id: userId
+                };
+                
+                // Insert issue into Supabase
+                console.log('Inserting issue into database...');
+                const { data: insertedIssue, error: insertError } = await supabase
+                    .from('issues')
+                    .insert([issueData])
+                    .select()
+                    .single();
+                
+                if (insertError) {
+                    console.error('Database insert error:', insertError);
+                    throw insertError;
+                }
+                
+                // Add initial status update
+                const { error: statusError } = await supabase
+                    .from('status_updates')
+                    .insert([{
+                        issue_id: insertedIssue.id,
+                        status: 'pending',
+                        note: 'Issue reported'
+                    }]);
+                
+                if (statusError) {
+                    console.error('Status update error:', statusError);
+                    throw statusError;
+                }
+                
+                showToast('Issue reported successfully!', 'success');
+                
+                // Reset form and return to user dashboard
+                resetReportForm();
+                showUserDashboard();
+                
+            } catch (error) {
+                console.error('Error submitting issue:', error);
+                showToast('Error submitting issue: ' + error.message, 'error');
+            } finally {
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit Report';
+                }
+            }
+        }
+        
+        async function loadUserIssues() {
+            console.log('Loading user issues');
+            const issuesContainer = document.getElementById('userIssuesList');
+            const noIssuesMessage = document.getElementById('noUserIssuesMessage');
+            const userPendingCount = document.getElementById('userPendingCount');
+            const userProgressCount = document.getElementById('userProgressCount');
+            const userResolvedCount = document.getElementById('userResolvedCount');
+            
+            // Get user session
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                if (issuesContainer) issuesContainer.innerHTML = '';
+                if (noIssuesMessage) noIssuesMessage.classList.remove('hidden');
+                return;
+            }
+            
+            const userId = session.user.id;
+            
+            try {
+                // Fetch user issues from Supabase
+                const { data: issues, error } = await supabase
+                    .from('issues')
+                    .select('*')
+                    .eq('user_id', userId)
+                    .order('created_at', { ascending: false });
+                
+                if (error) throw error;
+                
+                // Update user dashboard counts
+                if (issues) {
+                    const pending = issues.filter(issue => issue.status === 'pending').length;
+                    const inProgress = issues.filter(issue => issue.status === 'in-progress').length;
+                    const resolved = issues.filter(issue => issue.status === 'resolved').length;
+                    
+                    if (userPendingCount) userPendingCount.textContent = pending;
+                    if (userProgressCount) userProgressCount.textContent = inProgress;
+                    if (userResolvedCount) userResolvedCount.textContent = resolved;
+                }
+                
+                if (!issues || issues.length === 0) {
+                    if (issuesContainer) issuesContainer.innerHTML = '';
+                    if (noIssuesMessage) noIssuesMessage.classList.remove('hidden');
+                    return;
+                }
+                
+                if (noIssuesMessage) noIssuesMessage.classList.add('hidden');
+                
+                if (issuesContainer) {
+                    issuesContainer.innerHTML = issues.map(issue => `
+                        <div class="issue-card bg-white rounded-xl shadow-md overflow-hidden ${departmentMap[issue.issue_type]?.class || ''}">
+                            <div class="h-48 overflow-hidden">
+                                <img src="${issue.image_url}" alt="${issue.issue_type}" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/400x200?text=Image+Not+Found'">
+                            </div>
+                            <div class="p-4">
+                                <div class="flex justify-between items-start mb-2">
+                                    <h3 class="font-bold text-lg text-gray-800">${issue.issue_type.charAt(0).toUpperCase() + issue.issue_type.slice(1)}</h3>
+                                    <span class="status-${issue.status.replace(' ', '-')} px-2 py-1 rounded-full text-xs font-medium">${issue.status}</span>
+                                </div>
+                                <p class="text-gray-600 text-sm mb-3">${issue.description.length > 100 ? issue.description.substring(0, 100) + '...' : issue.description}</p>
+                                <div class="flex justify-between items-center text-sm text-gray-500">
+                                    <span>${new Date(issue.created_at).toLocaleDateString()}</span>
+                                    <div class="space-x-2">
+                                        <button class="text-blue-600 hover:underline view-issue-btn" data-id="${issue.id}">View</button>
+                                        <button class="text-red-600 hover:underline delete-issue-btn" data-id="${issue.id}">Delete</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                    
+                    // Add event listeners to view buttons
+                    document.querySelectorAll('.view-issue-btn').forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            const issueId = this.getAttribute('data-id');
+                            showIssueDetails(issueId);
+                        });
+                    });
+                    
+                    // Add event listeners to delete buttons
+                    document.querySelectorAll('.delete-issue-btn').forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            const issueId = this.getAttribute('data-id');
+                            showDeleteConfirmation(issueId);
+                        });
+                    });
+                }
+                
+            } catch (error) {
+                console.error('Error loading user issues:', error);
+                showToast('Error loading issues', 'error');
+            }
+        }
+        
+        async function loadAdminIssues() {
+            console.log('Loading admin issues for department:', currentDepartment);
+            const issuesContainer = document.getElementById('adminIssuesList');
+            const pendingCount = document.getElementById('pendingCount');
+            const progressCount = document.getElementById('progressCount');
+            const resolvedCount = document.getElementById('resolvedCount');
+            
+            try {
+                let issues;
+                
+                // Central authority can see all issues
+                if (currentDepartment === 'central-authority') {
+                    const { data, error } = await supabase
+                        .from('issues')
+                        .select('*')
+                        .order('created_at', { ascending: false });
+                    
+                    if (error) throw error;
+                    issues = data;
+                } else {
+                    // Regular department can only see their issues
+                    const { data, error } = await supabase
+                        .from('issues')
+                        .select('*')
+                        .eq('department_code', currentDepartment)
+                        .order('created_at', { ascending: false });
+                    
+                    if (error) throw error;
+                    issues = data;
+                }
+                
+                // Update counts
+                const pending = issues ? issues.filter(issue => issue.status === 'pending').length : 0;
+                const inProgress = issues ? issues.filter(issue => issue.status === 'in-progress').length : 0;
+                const resolved = issues ? issues.filter(issue => issue.status === 'resolved').length : 0;
+                
+                if (pendingCount) pendingCount.textContent = pending;
+                if (progressCount) progressCount.textContent = inProgress;
+                if (resolvedCount) resolvedCount.textContent = resolved;
+                
+                if (!issues || issues.length === 0) {
+                    if (issuesContainer) {
+                        issuesContainer.innerHTML = `
+                            <tr>
+                                <td colspan="7" class="px-6 py-4 text-center text-gray-500">
+                                    No issues found for this department
+                                </td>
+                            </tr>
+                        `;
+                    }
+                    return;
+                }
+                
+                if (issuesContainer) {
+                    issuesContainer.innerHTML = issues.map(issue => `
+                        <tr class="${currentDepartment === 'central-authority' ? 'department-central-authority' : ''}">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${issue.issue_id}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${issue.issue_type}</td>
+                            <td class="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">${issue.description}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${issue.location.address ? issue.location.address.split(',')[0] : 'Location not specified'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="status-${issue.status.replace(' ', '-')} px-2 py-1 rounded-full text-xs font-medium">${issue.status}</span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${new Date(issue.created_at).toLocaleDateString()}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <button class="text-blue-600 hover:text-blue-900 mr-3 view-issue-btn" data-id="${issue.id}">View</button>
+                                ${currentDepartment !== 'central-authority' ? `
+                                <button class="text-green-600 hover:text-green-900 update-status-btn" data-id="${issue.id}" data-status="in-progress">In Progress</button>
+                                <button class="text-green-600 hover:text-green-900 ml-3 update-status-btn" data-id="${issue.id}" data-status="resolved">Resolve</button>
+                                ` : ''}
+                            </td>
+                        </tr>
+                    `).join('');
+                    
+                    // Add event listeners
+                    document.querySelectorAll('.view-issue-btn').forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            const issueId = this.getAttribute('data-id');
+                            showIssueDetails(issueId);
+                        });
+                    });
+                    
+                    if (currentDepartment !== 'central-authority') {
+                        document.querySelectorAll('.update-status-btn').forEach(btn => {
+                            btn.addEventListener('click', function() {
+                                const issueId = this.getAttribute('data-id');
+                                const newStatus = this.getAttribute('data-status');
+                                updateIssueStatus(issueId, newStatus);
+                            });
+                        });
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Error loading admin issues:', error);
+                showToast('Error loading department issues', 'error');
+            }
+        }
+        
+        async function showIssueDetails(issueId) {
+            console.log('Showing issue details for:', issueId);
+            try {
+                // Fetch issue details with status updates
+                const { data: issue, error: issueError } = await supabase
+                    .from('issues')
+                    .select('*')
+                    .eq('id', issueId)
+                    .single();
+                
+                if (issueError) throw issueError;
+                
+                const { data: statusUpdates, error: updatesError } = await supabase
+                    .from('status_updates')
+                    .select('*')
+                    .eq('issue_id', issueId)
+                    .order('timestamp', { ascending: true });
+                
+                if (updatesError) throw updatesError;
+                
+                const statusUpdatesHtml = statusUpdates ? statusUpdates.map(update => `
+                    <div class="flex items-start mb-3">
+                        <div class="w-3 h-3 rounded-full bg-blue-500 mt-1 mr-3"></div>
+                        <div>
+                            <p class="font-medium">Status changed to: <span class="status-${update.status.replace(' ', '-')} px-2 py-1 rounded-full text-xs">${update.status}</span></p>
+                            <p class="text-sm text-gray-500">${new Date(update.timestamp).toLocaleString()}</p>
+                            ${update.note ? `<p class="text-sm text-gray-700 mt-1">${update.note}</p>` : ''}
+                        </div>
+                    </div>
+                `).join('') : '';
+                
+                const modalContent = document.getElementById('modalContent');
+                if (modalContent) {
+                    modalContent.innerHTML = `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <img src="${issue.image_url}" alt="${issue.issue_type}" class="w-full h-64 object-cover rounded-lg" onerror="this.src='https://via.placeholder.com/400x200?text=Image+Not+Found'">
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-lg mb-2">Issue Details</h4>
+                                <div class="space-y-3">
+                                    <div>
+                                        <span class="font-medium">Issue ID:</span> ${issue.issue_id}
+                                    </div>
+                                    <div>
+                                        <span class="font-medium">Type:</span> ${issue.issue_type}
+                                    </div>
+                                    <div>
+                                        <span class="font-medium">Description:</span> ${issue.description}
+                                    </div>
+                                    <div>
+                                        <span class="font-medium">Department:</span> ${issue.department}
+                                    </div>
+                                    <div>
+                                        <span class="font-medium">Status:</span> <span class="status-${issue.status.replace(' ', '-')} px-2 py-1 rounded-full text-xs">${issue.status}</span>
+                                    </div>
+                                    <div>
+                                        <span class="font-medium">Date:</span> ${new Date(issue.created_at).toLocaleString()}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-6">
+                            <h4 class="font-bold text-lg mb-2">Location</h4>
+                            <div class="bg-gray-100 p-4 rounded-lg">
+                                <p class="text-gray-700"><strong>Address:</strong> ${issue.location.address || 'Not available'}</p>
+                                <p class="text-gray-500 text-sm mt-1">Coordinates: ${issue.location.lat.toFixed(6)}, ${issue.location.lng.toFixed(6)}</p>
+                            </div>
+                            <div class="map-placeholder h-48 rounded-lg mt-2 flex items-center justify-center">
+                                <div class="text-center text-gray-500">
+                                    <i class="fas fa-map-marked-alt text-3xl mb-2"></i>
+                                    <p>GPS Location Map</p>
+                                    <p class="text-sm">${issue.location.lat.toFixed(6)}, ${issue.location.lng.toFixed(6)}</p>
+                                </div>
+                            </div>
+                        </div>
+                        ${statusUpdates && statusUpdates.length > 0 ? `
+                        <div class="mt-6">
+                            <h4 class="font-bold text-lg mb-2">Status Updates</h4>
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                ${statusUpdatesHtml}
+                            </div>
+                        </div>
+                        ` : ''}
+                    `;
+                }
+                
+                const issueModal = document.getElementById('issueModal');
+                if (issueModal) issueModal.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('Error loading issue details:', error);
+                showToast('Error loading issue details', 'error');
+            }
+        }
+        
+        function closeModalHandler() {
+            console.log('Closing modal');
+            const issueModal = document.getElementById('issueModal');
+            if (issueModal) issueModal.classList.add('hidden');
+        }
+        
+        function showDeleteConfirmation(issueId) {
+            console.log('Showing delete confirmation for issue:', issueId);
+            issueToDelete = issueId;
+            const deleteModal = document.getElementById('deleteModal');
+            if (deleteModal) deleteModal.classList.remove('hidden');
+        }
+        
+        function closeDeleteModal() {
+            console.log('Closing delete modal');
+            const deleteModal = document.getElementById('deleteModal');
+            if (deleteModal) deleteModal.classList.add('hidden');
+            issueToDelete = null;
+        }
+        
+        async function confirmDeleteIssue() {
+            if (!issueToDelete) return;
+            
+            console.log('Confirming delete for issue:', issueToDelete);
+            
+            try {
+                showToast('Deleting issue...', 'info');
+                
+                // First get the issue to find the image path
+                const { data: issue, error: fetchError } = await supabase
+                    .from('issues')
+                    .select('*')
+                    .eq('id', issueToDelete)
+                    .single();
+                
+                if (fetchError) throw fetchError;
+                
+                // Delete image from storage if it exists
+                if (issue.image_url) {
+                    const imagePath = issue.image_url.split('/').pop();
+                    const { error: storageError } = await supabase.storage
+                        .from('issue-images')
+                        .remove([imagePath]);
+                    
+                    if (storageError) {
+                        console.error('Error deleting image:', storageError);
+                        // Continue with issue deletion even if image deletion fails
+                    }
+                }
+                
+                // Delete status updates first (due to foreign key constraint)
+                const { error: updatesError } = await supabase
+                    .from('status_updates')
+                    .delete()
+                    .eq('issue_id', issueToDelete);
+                
+                if (updatesError) throw updatesError;
+                
+                // Delete the issue
+                const { error: deleteError } = await supabase
+                    .from('issues')
+                    .delete()
+                    .eq('id', issueToDelete);
+                
+                if (deleteError) throw deleteError;
+                
+                showToast('Issue deleted successfully!', 'success');
+                closeDeleteModal();
+                loadUserIssues();
+                
+            } catch (error) {
+                console.error('Error deleting issue:', error);
+                showToast('Error deleting issue', 'error');
+            }
+        }
+        
+        async function updateIssueStatus(issueId, newStatus) {
+            console.log('Updating issue status:', issueId, newStatus);
+            try {
+                // Update issue status in Supabase
+                const { error: updateError } = await supabase
+                    .from('issues')
+                    .update({ status: newStatus })
+                    .eq('id', issueId);
+                
+                if (updateError) throw updateError;
+                
+                // Add status update record
+                const { error: statusError } = await supabase
+                    .from('status_updates')
+                    .insert([{
+                        issue_id: issueId,
+                        status: newStatus,
+                        note: `Status updated by ${currentDepartment} department`
+                    }]);
+                
+                if (statusError) throw statusError;
+                
+                loadAdminIssues();
+                showToast(`Issue status updated to ${newStatus}`, 'success');
+                
+            } catch (error) {
+                console.error('Error updating issue status:', error);
+                showToast('Error updating issue status', 'error');
+            }
+        }
+        
+        async function handleLogout() {
+            console.log('Handling logout');
+            try {
+                await supabase.auth.signOut();
+                showToast('Logged out successfully', 'success');
+                showLandingPage();
+            } catch (error) {
+                console.error('Logout error:', error);
+                showToast('Logout failed', 'error');
+            }
+        }
+    </script>
+</body>
+</html>
