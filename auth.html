@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication - Jalna Civic Issue Reporting</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #1e40af;
+            --secondary: #3b82f6;
+            --accent: #10b981;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+        }
+        
+        .auth-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            padding: 1rem;
+        }
+        
+        .auth-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 2rem;
+            width: 100%;
+            max-width: 450px;
+        }
+        
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-button.active {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            width: 100%;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--secondary);
+        }
+        
+        .btn-primary:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        
+        .verification-message {
+            background-color: #d1fae5;
+            border: 1px solid #a7f3d0;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            transform: translateX(150%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+            max-width: 90%;
+        }
+        
+        .toast.show {
+            transform: translateX(0);
+        }
+        
+        .toast.success .toast-icon {
+            color: #10b981;
+        }
+        
+        .toast.error .toast-icon {
+            color: #ef4444;
+        }
+        
+        .toast.warning .toast-icon {
+            color: #f59e0b;
+        }
+        
+        .toast.info .toast-icon {
+            color: #3b82f6;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Department Selection Styles */
+        .dept-option {
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 0.75rem;
+        }
+        
+        .dept-option:hover {
+            border-color: var(--primary);
+            background-color: #f0f9ff;
+        }
+        
+        .dept-option.selected {
+            border-color: var(--primary);
+            background-color: #dbeafe;
+        }
+        
+        .dept-option i {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+        
+        .dept-option.electricity { color: #fbbf24; }
+        .dept-option.water { color: #60a5fa; }
+        .dept-option.municipal { color: #34d399; }
+        .dept-option.public-works { color: #a78bfa; }
+        .dept-option.central-authority { color: #ec4899; }
+        
+        /* Mobile responsive improvements */
+        @media (max-width: 640px) {
+            .auth-card {
+                padding: 1.5rem;
+            }
+            
+            .tab-button {
+                padding: 0.75rem 1rem;
+                font-size: 0.9rem;
+            }
+            
+            .dept-option {
+                padding: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden">
+        <i id="toastIcon" class="toast-icon fas fa-check-circle text-xl mr-3"></i>
+        <div>
+            <h4 id="toastTitle" class="font-medium text-gray-800">Success</h4>
+            <p id="toastMessage" class="text-sm text-gray-600">Operation completed successfully</p>
+        </div>
+    </div>
+
+    <!-- Authentication Section -->
+    <section class="auth-container">
+        <div class="auth-card">
+            <div class="text-center mb-6">
+                <a href="index.html" class="inline-block mb-4">
+                    <i class="fas fa-city text-4xl text-blue-600"></i>
+                </a>
+                <h2 class="text-2xl font-bold text-gray-800" id="authTitle">Citizen Portal</h2>
+                <p class="text-gray-600" id="authSubtitle">Access your account to report or manage civic issues</p>
+            </div>
+            
+            <div class="flex space-x-2 mb-6 bg-gray-100 p-1 rounded-lg">
+                <button id="loginTab" class="tab-button flex-1 active">Login</button>
+                <button id="registerTab" class="tab-button flex-1">Register</button>
+            </div>
+            
+            <div id="authForms">
+                <!-- Login Form -->
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="loginEmail">Email Address</label>
+                        <input type="email" id="loginEmail" class="form-input" placeholder="Enter your email" required>
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" class="form-input" placeholder="Enter your password" required>
+                    </div>
+                    <button type="submit" id="loginSubmitBtn" class="btn-primary">
+                        <i class="fas fa-sign-in-alt mr-2"></i>Login
+                    </button>
+                    <div class="text-center mt-4">
+                        <button type="button" id="magicLinkLogin" class="text-blue-600 hover:underline text-sm">
+                            Login with Magic Link instead
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Register Form -->
+                <form id="registerForm" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="registerName">Full Name</label>
+                        <input type="text" id="registerName" class="form-input" placeholder="Enter your full name" required>
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="registerEmail">Email Address</label>
+                        <input type="email" id="registerEmail" class="form-input" placeholder="Enter your email" required>
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="registerPassword">Password</label>
+                        <input type="password" id="registerPassword" class="form-input" placeholder="Create a password" required>
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="registerConfirmPassword">Confirm Password</label>
+                        <input type="password" id="registerConfirmPassword" class="form-input" placeholder="Confirm your password" required>
+                    </div>
+                    
+                    <!-- Department Selection for Admin Registration -->
+                    <div id="departmentSelection" class="hidden">
+                        <label class="block text-gray-700 font-medium mb-2">Select Your Department</label>
+                        <div class="space-y-2">
+                            <div class="dept-option electricity" data-dept="electricity">
+                                <i class="fas fa-bolt"></i>
+                                <div>Electricity Department</div>
+                                <p class="text-xs text-gray-500 mt-1">Street lights, power outages</p>
+                            </div>
+                            <div class="dept-option water" data-dept="water">
+                                <i class="fas fa-tint"></i>
+                                <div>Water Supply Department</div>
+                                <p class="text-xs text-gray-500 mt-1">Water leaks, supply issues</p>
+                            </div>
+                            <div class="dept-option municipal" data-dept="municipal">
+                                <i class="fas fa-trash"></i>
+                                <div>Municipal Corporation</div>
+                                <p class="text-xs text-gray-500 mt-1">Garbage, sanitation</p>
+                            </div>
+                            <div class="dept-option public-works" data-dept="public-works">
+                                <i class="fas fa-road"></i>
+                                <div>Public Works Department</div>
+                                <p class="text-xs text-gray-500 mt-1">Roads, potholes, drainage</p>
+                            </div>
+                            <div class="dept-option central-authority" data-dept="central-authority">
+                                <i class="fas fa-user-shield"></i>
+                                <div>Central Authority</div>
+                                <p class="text-xs text-gray-500 mt-1">Monitor all departments</p>
+                            </div>
+                        </div>
+                        <input type="hidden" id="selectedDepartment" name="department">
+                        <div id="departmentError" class="text-red-500 text-sm mt-1 hidden">Please select a department</div>
+                    </div>
+                    
+                    <div class="flex items-center">
+                        <input type="checkbox" id="termsAgree" class="mr-2" required>
+                        <label for="termsAgree" class="text-sm text-gray-600">
+                            I agree to the <a href="#" class="text-blue-600 hover:underline">Terms of Service</a> and <a href="#" class="text-blue-600 hover:underline">Privacy Policy</a>
+                        </label>
+                    </div>
+                    <button type="submit" id="registerSubmitBtn" class="btn-primary">
+                        <i class="fas fa-user-plus mr-2"></i>Create Account
+                    </button>
+                </form>
+                
+                <!-- Magic Link Form -->
+                <form id="magicLinkForm" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2" for="magicLinkEmail">Email Address</label>
+                        <input type="email" id="magicLinkEmail" class="form-input" placeholder="Enter your email" required>
+                    </div>
+                    <button type="submit" id="magicLinkSubmitBtn" class="btn-primary">
+                        <i class="fas fa-envelope mr-2"></i>Send Magic Link
+                    </button>
+                    <div class="text-center mt-4">
+                        <button type="button" id="backToPasswordLogin" class="text-blue-600 hover:underline text-sm">
+                            Back to password login
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <div id="verificationMessage" class="verification-message hidden">
+                <i class="fas fa-envelope-open-text text-green-600 mr-2"></i>
+                <span>A verification email has been sent to your email address. Please check your inbox and click the verification link to continue.</span>
+            </div>
+            
+            <div class="mt-6 pt-6 border-t border-gray-200">
+                <div class="text-center">
+                    <button id="switchToAdmin" class="text-blue-600 hover:underline text-sm">
+                        <i class="fas fa-exchange-alt mr-1"></i>Switch to Department Portal
+                    </button>
+                </div>
+                <div class="text-center mt-2">
+                    <a href="index.html" class="text-blue-600 hover:underline text-sm">
+                        <i class="fas fa-arrow-left mr-1"></i>Back to Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // Initialize Supabase
+        const supabaseUrl = 'https://wmqvnkfikgsktrrcnvws.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZua2Zpa2dza3RycmNudndzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjE4MzY2MjMsImV4cCI6MjA3NzQxMjYyM30.n37eE2frHJWVvpfe9mbXNfiNcJZnkusDNBVEUlqBo_M';
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        // Get role from URL parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        let currentUserRole = urlParams.get('role') || 'citizen';
+        let selectedDepartment = null;
+
+        // Toast Notification Function
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastIcon = document.getElementById('toastIcon');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastMessage = document.getElementById('toastMessage');
+            
+            if (!toast || !toastIcon || !toastTitle || !toastMessage) return;
+            
+            // Set toast style based on type
+            let iconClass = 'fas fa-info-circle';
+            let title = 'Info';
+            
+            switch(type) {
+                case 'success':
+                    iconClass = 'fas fa-check-circle';
+                    title = 'Success';
+                    break;
+                case 'error':
+                    iconClass = 'fas fa-exclamation-circle';
+                    title = 'Error';
+                    break;
+                case 'warning':
+                    iconClass = 'fas fa-exclamation-triangle';
+                    title = 'Warning';
+                    break;
+                case 'info':
+                    iconClass = 'fas fa-info-circle';
+                    title = 'Info';
+                    break;
+            }
+            
+            // Update toast content
+            toastIcon.className = iconClass + ' text-xl mr-3';
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            
+            // Update toast class
+            toast.className = 'toast ' + type;
+            
+            // Show toast
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('show'), 100);
+            
+            // Hide toast after 4 seconds
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 4000);
+        }
+
+        // Update UI based on role
+        function updateRoleUI() {
+            const authTitle = document.getElementById('authTitle');
+            const authSubtitle = document.getElementById('authSubtitle');
+            const switchToAdmin = document.getElementById('switchToAdmin');
+            const departmentSelection = document.getElementById('departmentSelection');
+            
+            if (currentUserRole === 'citizen') {
+                if (authTitle) authTitle.textContent = 'Citizen Portal';
+                if (authSubtitle) authSubtitle.textContent = 'Access your account to report civic issues';
+                if (switchToAdmin) switchToAdmin.innerHTML = '<i class="fas fa-exchange-alt mr-1"></i>Switch to Department Portal';
+                if (departmentSelection) departmentSelection.classList.add('hidden');
+            } else {
+                currentUserRole = 'admin';
+                if (authTitle) authTitle.textContent = 'Department Portal';
+                if (authSubtitle) authSubtitle.textContent = 'Access your department account to manage issues';
+                if (switchToAdmin) switchToAdmin.innerHTML = '<i class="fas fa-exchange-alt mr-1"></i>Switch to Citizen Portal';
+                if (departmentSelection) departmentSelection.classList.remove('hidden');
+            }
+        }
+
+        // Switch between login and register tabs
+        function switchAuthTab(tab) {
+            const loginTab = document.getElementById('loginTab');
+            const registerTab = document.getElementById('registerTab');
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            const magicLinkForm = document.getElementById('magicLinkForm');
+            const verificationMessage = document.getElementById('verificationMessage');
+            
+            // Hide verification message
+            if (verificationMessage) verificationMessage.classList.add('hidden');
+            
+            // Update tabs
+            if (loginTab && registerTab) {
+                loginTab.classList.toggle('active', tab === 'login');
+                registerTab.classList.toggle('active', tab === 'register');
+            }
+            
+            // Show/hide forms
+            if (loginForm) loginForm.classList.toggle('hidden', tab !== 'login');
+            if (registerForm) registerForm.classList.toggle('hidden', tab !== 'register');
+            if (magicLinkForm) magicLinkForm.classList.add('hidden');
+            
+            // Reset department selection when switching to register tab
+            if (tab === 'register' && currentUserRole === 'admin') {
+                resetDepartmentSelection();
+            }
+        }
+
+        // Switch to magic link form
+        function switchToMagicLink() {
+            const loginForm = document.getElementById('loginForm');
+            const magicLinkForm = document.getElementById('magicLinkForm');
+            
+            if (loginForm) loginForm.classList.add('hidden');
+            if (magicLinkForm) magicLinkForm.classList.remove('hidden');
+        }
+
+        // Switch back to password login
+        function switchToPasswordLogin() {
+            const loginForm = document.getElementById('loginForm');
+            const magicLinkForm = document.getElementById('magicLinkForm');
+            
+            if (loginForm) loginForm.classList.remove('hidden');
+            if (magicLinkForm) magicLinkForm.classList.add('hidden');
+        }
+
+        // Toggle between citizen and admin roles
+        function toggleAuthRole() {
+            if (currentUserRole === 'citizen') {
+                currentUserRole = 'admin';
+            } else {
+                currentUserRole = 'citizen';
+            }
+            updateRoleUI();
+            // Reset to login tab when switching roles
+            switchAuthTab('login');
+        }
+
+        // Department selection handlers
+        function setupDepartmentSelection() {
+            const deptOptions = document.querySelectorAll('.dept-option');
+            
+            deptOptions.forEach(option => {
+                option.addEventListener('click', function() {
+                    // Remove selected class from all options
+                    deptOptions.forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    
+                    // Add selected class to clicked option
+                    this.classList.add('selected');
+                    
+                    // Set selected department
+                    selectedDepartment = this.getAttribute('data-dept');
+                    document.getElementById('selectedDepartment').value = selectedDepartment;
+                    
+                    // Clear department error
+                    const departmentError = document.getElementById('departmentError');
+                    if (departmentError) departmentError.classList.add('hidden');
+                });
+            });
+        }
+        
+        function resetDepartmentSelection() {
+            const deptOptions = document.querySelectorAll('.dept-option');
+            deptOptions.forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            selectedDepartment = null;
+            document.getElementById('selectedDepartment').value = '';
+        }
+
+        // Handle login form submission
+        async function handleLogin(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+            
+            if (!email || !password) {
+                showToast('Please enter both email and password', 'error');
+                return;
+            }
+            
+            try {
+                // Update button state
+                if (loginSubmitBtn) {
+                    loginSubmitBtn.disabled = true;
+                    loginSubmitBtn.innerHTML = '<div class="loading-spinner"></div>Logging in...';
+                }
+                
+                showToast('Logging in...', 'info');
+                
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email: email,
+                    password: password
+                });
+                
+                if (error) throw error;
+                
+                // Check if user has the correct role
+                const userRole = data.user.user_metadata?.role;
+                if (userRole !== currentUserRole) {
+                    await supabase.auth.signOut();
+                    showToast(`This email is not registered as a ${currentUserRole}. Please use the correct portal.`, 'error');
+                    return;
+                }
+                
+                showToast('Login successful! Redirecting...', 'success');
+                
+                // Redirect to main application after successful login
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 1500);
+                
+            } catch (error) {
+                console.error('Login error:', error);
+                showToast('Login failed: ' + error.message, 'error');
+            } finally {
+                // Reset button state
+                if (loginSubmitBtn) {
+                    loginSubmitBtn.disabled = false;
+                    loginSubmitBtn.innerHTML = '<i class="fas fa-sign-in-alt mr-2"></i>Login';
+                }
+            }
+        }
+
+        // Handle registration form submission
+        async function handleRegister(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('registerName').value;
+            const email = document.getElementById('registerEmail').value;
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('registerConfirmPassword').value;
+            const termsAgree = document.getElementById('termsAgree').checked;
+            const registerSubmitBtn = document.getElementById('registerSubmitBtn');
+            
+            if (!name || !email || !password || !confirmPassword) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                showToast('Passwords do not match', 'error');
+                return;
+            }
+            
+            if (!termsAgree) {
+                showToast('Please agree to the terms and conditions', 'error');
+                return;
+            }
+            
+            // For admin registration, validate department selection
+            if (currentUserRole === 'admin' && !selectedDepartment) {
+                const departmentError = document.getElementById('departmentError');
+                if (departmentError) departmentError.classList.remove('hidden');
+                showToast('Please select a department', 'error');
+                return;
+            }
+            
+            try {
+                // Update button state
+                if (registerSubmitBtn) {
+                    registerSubmitBtn.disabled = true;
+                    registerSubmitBtn.innerHTML = '<div class="loading-spinner"></div>Creating Account...';
+                }
+                
+                showToast('Creating account...', 'info');
+                
+                // Prepare user metadata
+                const userMetadata = {
+                    full_name: name,
+                    role: currentUserRole
+                };
+                
+                // Add department to metadata for admin users
+                if (currentUserRole === 'admin') {
+                    userMetadata.department = selectedDepartment;
+                }
+                
+                const { data, error } = await supabase.auth.signUp({
+                    email: email,
+                    password: password,
+                    options: {
+                        data: userMetadata
+                    }
+                });
+                
+                if (error) throw error;
+                
+                // Show verification message
+                const verificationMessage = document.getElementById('verificationMessage');
+                if (verificationMessage) verificationMessage.classList.remove('hidden');
+                
+                showToast('Registration successful! Please check your email for verification.', 'success');
+                
+                // Switch to login tab after successful registration
+                setTimeout(() => {
+                    switchAuthTab('login');
+                }, 3000);
+                
+            } catch (error) {
+                console.error('Registration error:', error);
+                showToast('Registration failed: ' + error.message, 'error');
+            } finally {
+                // Reset button state
+                if (registerSubmitBtn) {
+                    registerSubmitBtn.disabled = false;
+                    registerSubmitBtn.innerHTML = '<i class="fas fa-user-plus mr-2"></i>Create Account';
+                }
+            }
+        }
+
+        // Handle magic link form submission
+        async function handleMagicLink(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('magicLinkEmail').value;
+            const magicLinkSubmitBtn = document.getElementById('magicLinkSubmitBtn');
+            
+            if (!email) {
+                showToast('Please enter your email', 'error');
+                return;
+            }
+            
+            try {
+                // Update button state
+                if (magicLinkSubmitBtn) {
+                    magicLinkSubmitBtn.disabled = true;
+                    magicLinkSubmitBtn.innerHTML = '<div class="loading-spinner"></div>Sending...';
+                }
+                
+                showToast('Sending magic link...', 'info');
+                
+                const { data, error } = await supabase.auth.signInWithOtp({
+                    email: email,
+                    options: {
+                        data: {
+                            role: currentUserRole
+                        },
+                        emailRedirectTo: window.location.origin + '/index.html'
+                    }
+                });
+                
+                if (error) throw error;
+                
+                // Show verification message
+                const verificationMessage = document.getElementById('verificationMessage');
+                if (verificationMessage) verificationMessage.classList.remove('hidden');
+                
+                showToast('Magic link sent! Please check your email.', 'success');
+                
+            } catch (error) {
+                console.error('Magic link error:', error);
+                showToast('Failed to send magic link: ' + error.message, 'error');
+            } finally {
+                // Reset button state
+                if (magicLinkSubmitBtn) {
+                    magicLinkSubmitBtn.disabled = false;
+                    magicLinkSubmitBtn.innerHTML = '<i class="fas fa-envelope mr-2"></i>Send Magic Link';
+                }
+            }
+        }
+
+        // Check if user is already logged in
+        async function checkExistingSession() {
+            const { data: { session } } = await supabase.auth.getSession();
+            
+            if (session) {
+                const userRole = session.user.user_metadata?.role;
+                // If user is already logged in with correct role, redirect to main app
+                if (userRole === currentUserRole) {
+                    window.location.href = 'index.html';
+                }
+            }
+        }
+
+        // Initialize the authentication page
+        document.addEventListener('DOMContentLoaded', function() {
+            // Update UI based on role from URL parameter
+            updateRoleUI();
+            
+            // Set up department selection
+            setupDepartmentSelection();
+            
+            // Check for existing session
+            checkExistingSession();
+            
+            // Set up event listeners
+            const loginTab = document.getElementById('loginTab');
+            const registerTab = document.getElementById('registerTab');
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            const magicLinkForm = document.getElementById('magicLinkForm');
+            const magicLinkLogin = document.getElementById('magicLinkLogin');
+            const backToPasswordLogin = document.getElementById('backToPasswordLogin');
+            const switchToAdmin = document.getElementById('switchToAdmin');
+            
+            if (loginTab) loginTab.addEventListener('click', () => switchAuthTab('login'));
+            if (registerTab) registerTab.addEventListener('click', () => switchAuthTab('register'));
+            if (loginForm) loginForm.addEventListener('submit', handleLogin);
+            if (registerForm) registerForm.addEventListener('submit', handleRegister);
+            if (magicLinkForm) magicLinkForm.addEventListener('submit', handleMagicLink);
+            if (magicLinkLogin) magicLinkLogin.addEventListener('click', () => switchToMagicLink());
+            if (backToPasswordLogin) backToPasswordLogin.addEventListener('click', () => switchToPasswordLogin());
+            if (switchToAdmin) switchToAdmin.addEventListener('click', toggleAuthRole);
+            
+            // Set up auth state change listener
+            supabase.auth.onAuthStateChange((event, session) => {
+                if (event === 'SIGNED_IN' && session) {
+                    const userRole = session.user.user_metadata?.role;
+                    if (userRole === currentUserRole) {
+                        // Redirect to main app after sign in
+                        window.location.href = 'index.html';
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
